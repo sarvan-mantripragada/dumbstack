@@ -40,3 +40,7 @@ Fresh Local installs create the command link. Removal preserves the Incus guard,
 ## v0.4.0 · Host management
 
 All editions provide status, start, stop, restart and app-only uninstall. Tests cover each edition using simulated service commands and temporary files. Live systemd and Tailscale Serve changes still need fresh-host validation.
+
+## v0.4.1 · Reinstall
+
+Matching native installations and retained app-only removals offer reinstall or exit. Tests cover all editions, console-only access, modified units, preserved state and simulated startup failures. Live privileged reinstall remains pending.

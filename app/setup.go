@@ -79,9 +79,7 @@ func wizard() {
 			return
 		}
 		heading("Server setup")
-		if edition == "tailscale" {
-			fmt.Println("  Dashboard via Tailscale Serve · Private VM enrollment\n  Have your scoped Tailscale OAuth credentials ready.")
-		}
+
 	}
 	localSetup(edition)
 }
@@ -98,11 +96,42 @@ func interactive(program string, args ...string) {
 	}
 }
 
+func chooseReinstall(in io.Reader, out io.Writer) bool {
+	fmt.Fprint(out, "\n  1   Reinstall\n  2   Exit\n\n  Choose 1 or 2  › ")
+	scanner := bufio.NewScanner(in)
+	for scanner.Scan() {
+		switch strings.ToLower(strings.TrimSpace(scanner.Text())) {
+		case "1", "reinstall":
+			return true
+		case "", "2", "q", "exit":
+			return false
+		}
+		fmt.Fprint(out, "  Enter 1 or 2  › ")
+	}
+	return false
+}
+
 func localSetup(access string) {
 	ensure(access == "lan" || access == "local" || access == "tailscale" || access == "console", "Unknown VM access selection")
 	ensure(access == edition || (edition == "tailscale" && access == "console"), "Use the matching Dumbstack installer for this mode")
 	if _, err := os.Lstat(installDir); err == nil {
-		panic(refusal("Existing Dumbstack or MyNode installation detected. Files preserved. Run this installer with the doctor command for details."))
+		_, err := os.Stat(installDir + "/native")
+		ensure(err == nil, "Legacy or incomplete installation. Run the installer with doctor to inspect it.")
+		heading("Existing Dumbstack installation")
+		fmt.Println("  Reinstall the app and restart its services. Keep VMs, backups and login settings.")
+		if !chooseReinstall(os.Stdin, os.Stdout) {
+			return
+		}
+		if os.Geteuid() == 0 {
+			requireRoot()
+			reinstall()
+		} else {
+			exe, e := os.Executable()
+			must(e)
+			fmt.Printf("  sudo %q reinstall\n", exe)
+			interactive("sudo", exe, "reinstall")
+		}
+		return
 	}
 	absent(installDir)
 	absent("/etc/mynode")
@@ -118,6 +147,9 @@ func localSetup(access string) {
 			_, err := os.Stat("/dev/kvm")
 			ensure(err == nil, "KVM unavailable. Check hardware virtualization before setup.")
 		} else {
+			if access == "tailscale" {
+				fmt.Println("  Have your scoped Tailscale OAuth credentials ready.")
+			}
 			fmt.Println("\n  Checking host Tailscale…")
 			portalIdentity()
 			fmt.Println("  ✓ Connected · Portal hostname and owner verified")

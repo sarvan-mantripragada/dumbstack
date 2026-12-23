@@ -29,7 +29,7 @@ func nativeCommand(args []string) bool {
 	if os.Geteuid() == 0 {
 		must(os.Setenv("PATH", "/usr/sbin:/usr/bin:/sbin:/bin"))
 	}
-	if mode != "start" && mode != "stop" && mode != "restart" && mode != "status" && mode != "uninstall" && mode != "doctor" && mode != "mesh" && mode != "setup-host" && mode != "check-host" && mode != "install" && mode != "dependencies" && mode != "update" && mode != "agent" && mode != "quota" {
+	if mode != "reinstall" && mode != "start" && mode != "stop" && mode != "restart" && mode != "status" && mode != "uninstall" && mode != "doctor" && mode != "mesh" && mode != "setup-host" && mode != "check-host" && mode != "install" && mode != "dependencies" && mode != "update" && mode != "agent" && mode != "quota" {
 		return false
 	}
 	failure := guard(func() {
@@ -45,6 +45,9 @@ func nativeCommand(args []string) bool {
 		}
 		ensure(len(args) == 1 || len(args) == 2 && (mode == "setup-host" || mode == "dependencies" && args[1] == "--apply" || mode == "install" && (args[1] == "--lan" || args[1] == "--remote" || args[1] == "--console" || args[1] == "--plan" || args[1] == "--local") || mode == "update"), "Invalid arguments")
 		switch mode {
+		case "reinstall":
+			requireRoot()
+			reinstall()
 		case "status", "start", "stop", "restart", "uninstall":
 			ensure(os.Geteuid() == 0, "Run sudo dumbstack "+mode)
 			manage("/", mode, system)
@@ -210,6 +213,24 @@ func system(cmd string, args ...string) string {
 	return s
 }
 func bundled(name string) string { b, e := install.Files.ReadFile(name); must(e); return string(b) }
+func installationUnits(access string) map[string]string {
+	units := map[string]string{}
+	for _, file := range strings.Fields("systemd/mynode.service systemd/mynode-helper.service systemd/mynode-quota.service systemd/mynode-guard.service systemd/mynode-helper.socket") {
+		name := filepath.Base(file)
+		units[name] = bundled(file)
+		if access == "lan" && name == "mynode.service" {
+			units[name] = strings.Replace(units[name], "[Service]", "Requires=mynode-guard.service\nAfter=mynode-guard.service\n[Service]\nLoadCredential=lan.crt:/etc/mynode/lan.crt\nLoadCredential=lan.key:/etc/mynode/lan.key", 1)
+		}
+		if access == "local" || access == "lan" {
+			units[name] = strings.ReplaceAll(units[name], " tailscaled.service", "")
+		}
+		if name == "mynode-helper.service" {
+			units[name] = helperConfig(units[name], access)
+		}
+	}
+	return units
+}
+
 func installFresh(access string) {
 	absent(commandPath)
 	hardware()
@@ -257,21 +278,10 @@ func installFresh(access string) {
 	}
 	_, e = commandOutput(10, nft, "nft", "--check", "-f", "-")
 	ensure(e == nil, "Cannot apply private bridge guard")
-	units := map[string]string{}
-	for _, file := range strings.Fields("systemd/mynode.service systemd/mynode-helper.service systemd/mynode-quota.service systemd/mynode-guard.service systemd/mynode-helper.socket") {
-		name := filepath.Base(file)
+	units := installationUnits(access)
+	for name := range units {
 		absent("/etc/systemd/system/" + name)
 		ensure(system("systemctl", "show", "-p", "LoadState", "--value", name) == "not-found", "Existing unit")
-		units[name] = bundled(file)
-		if lan.IsValid() && name == "mynode.service" {
-			units[name] = strings.Replace(units[name], "[Service]", "Requires=mynode-guard.service\nAfter=mynode-guard.service\n[Service]\nLoadCredential=lan.crt:/etc/mynode/lan.crt\nLoadCredential=lan.key:/etc/mynode/lan.key", 1)
-		}
-		if access == "local" || lan.IsValid() {
-			units[name] = strings.ReplaceAll(units[name], " tailscaled.service", "")
-		}
-		if name == "mynode-helper.service" {
-			units[name] = helperConfig(units[name], access)
-		}
 	}
 	fmt.Println("This creates service accounts, /etc/mynode, /opt/mynode-managed, systemd units and the private network on", uplink)
 	fmt.Println("Review guest isolation and firewall forwarding first. Existing services and firewall defaults will be preserved.")
