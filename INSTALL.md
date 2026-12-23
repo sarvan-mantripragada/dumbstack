@@ -16,6 +16,7 @@ Dumbstack keeps the original `mynode` names for service accounts and paths.
 
 | Path | Purpose |
 | --- | --- |
+| `/usr/local/bin/dumbstack` | Local command link for [app removal](README.md#uninstall-dumbstack-local) since v0.3.2 |
 | `/opt/mynode-managed/dumbstack` | Application executable |
 | `/opt/mynode-managed/native` | Native installation marker |
 | `/etc/mynode/admin` | Administrator password salt and verifier |

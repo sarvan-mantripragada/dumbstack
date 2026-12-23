@@ -32,3 +32,7 @@ Local starts directly. LAN and Tailscale ask for the device role once. Client gu
 ## v0.3.1 · Local setup
 
 Local setup skips typed setup confirmations and asks for a website password. Frontend build, Go tests and the read-only installation plan passed. Fresh privileged installation is pending.
+
+## v0.3.2 · Local application removal
+
+Fresh Local installs create the command link. Removal preserves the Incus guard, VMs and application data. Temporary filesystem tests passed with simulated systemd commands. Live privileged removal and reinstalling over retained data remain unverified.

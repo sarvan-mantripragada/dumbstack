@@ -29,7 +29,7 @@ func nativeCommand(args []string) bool {
 	if os.Geteuid() == 0 {
 		must(os.Setenv("PATH", "/usr/sbin:/usr/bin:/sbin:/bin"))
 	}
-	if mode != "doctor" && mode != "mesh" && mode != "setup-host" && mode != "check-host" && mode != "install" && mode != "dependencies" && mode != "update" && mode != "agent" && mode != "quota" {
+	if mode != "uninstall" && mode != "doctor" && mode != "mesh" && mode != "setup-host" && mode != "check-host" && mode != "install" && mode != "dependencies" && mode != "update" && mode != "agent" && mode != "quota" {
 		return false
 	}
 	failure := guard(func() {
@@ -45,6 +45,9 @@ func nativeCommand(args []string) bool {
 		}
 		ensure(len(args) == 1 || len(args) == 2 && (mode == "setup-host" || mode == "dependencies" && args[1] == "--apply" || mode == "install" && (args[1] == "--lan" || args[1] == "--remote" || args[1] == "--console" || args[1] == "--plan" || args[1] == "--local") || mode == "update"), "Invalid arguments")
 		switch mode {
+		case "uninstall":
+			ensure(os.Geteuid() == 0, "Run sudo dumbstack uninstall")
+			uninstallLocal("/", system)
 		case "doctor":
 			if _, err := os.Stat("/dev/kvm"); err == nil {
 				fmt.Println("KVM            Detected")
@@ -214,6 +217,9 @@ func system(cmd string, args ...string) string {
 }
 func bundled(name string) string { b, e := install.Files.ReadFile(name); must(e); return string(b) }
 func installFresh(access string) {
+	if access == "local" {
+		absent(localCommand)
+	}
 	hardware()
 	for _, p := range []string{installDir, "/etc/mynode", "/etc/mynode-guard.nft", "/var/lib/mynode", "/var/lib/mynode-helper", "/sys/class/net/mynode0", "/run/mynode-helper.sock"} {
 		absent(p)
@@ -346,6 +352,7 @@ func installFresh(access string) {
 		return
 	}
 	if access == "local" {
+		linkLocalCommand()
 		heading("Dashboard ready")
 		fmt.Println("  " + localOrigin)
 		return
