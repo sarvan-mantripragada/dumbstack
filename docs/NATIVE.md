@@ -30,7 +30,7 @@ chmod +x dumbstack-local
 ./dumbstack-local
 ```
 
-Review package and privileged host changes at each prompt. Choose an administrator password of 8–128 characters. Open http://localhost:8788 on this laptop. The portal binds IPv4 loopback only and checks the exact localhost hostname. Use the browser console with the guest password. No Tailscale client, Headscale, remote pairing, SSH alias or OAuth credentials are required. Guest outbound access is subject to the host firewall. The bridge guard drops new forwarded connections to guests. Do not forward the portal or guest ports. Use a trusted single-user laptop since other local software can reach loopback.
+Review the host changes before running setup. Local setup proceeds automatically through package and service configuration subject to sudo and package manager prompts. Set and repeat a website login password of 8–128 characters. Open http://localhost:8788 on this laptop. The portal binds IPv4 loopback only and checks the exact localhost hostname. Use the browser console with the guest password. No Tailscale client, Headscale, remote pairing, SSH alias or OAuth credentials are required. Guest outbound access is subject to the host firewall. The bridge guard drops new forwarded connections to guests. Do not forward the portal or guest ports. Use a trusted single-user laptop since other local software can reach loopback.
 
 Existing MyNode or Dumbstack installations are intentionally blocked. The local setup does not convert a remote installation or repair a partial installation. Check the shared host changes below.
 

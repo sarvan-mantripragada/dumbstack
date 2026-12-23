@@ -28,3 +28,7 @@ All 23 Go tests and browser checks passed. Verified LAN TLS and subnet filtering
 ## Separate installers · v0.3.0
 
 Local starts directly. LAN and Tailscale ask for the device role once. Client guidance makes no host changes. The Go suite and client terminal checks passed. Fresh privileged setup and live VM access remain pending.
+
+## v0.3.1 · Local setup
+
+Local setup skips typed setup confirmations and asks for a website password. Frontend build, Go tests and the read-only installation plan passed. Fresh privileged installation is pending.

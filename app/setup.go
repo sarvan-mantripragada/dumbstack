@@ -128,7 +128,7 @@ func localSetup(access string) {
 		fmt.Println("  " + strings.Join(plan, " "))
 		if os.Geteuid() != 0 {
 			fmt.Printf("  Install missing dependencies\n  sudo %q dependencies --apply\n", exe)
-			confirm("CONTINUE")
+			confirmSetup("CONTINUE")
 			interactive("sudo", exe, "dependencies", "--apply")
 		} else {
 			nativeCommand([]string{"dependencies", "--apply"})
@@ -143,7 +143,7 @@ func localSetup(access string) {
 		} else {
 			fmt.Printf("\n  Host setup  ·  Incus, private bridge, firewall guard and services\n  Portal      ·  Tailscale Serve\n  VM access   ·  %[2]s\n\n  sudo %[1]q setup-host %[2]s\n", exe, access)
 		}
-		confirm("CONTINUE")
+		confirmSetup("CONTINUE")
 		args := []string{exe, "setup-host", access}
 		if selectedLAN != "" {
 			args = append(args, selectedLAN)

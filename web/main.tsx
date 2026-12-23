@@ -48,7 +48,7 @@ function LoginPassword() {
   const [visible, setVisible] = useState(false);
   return (
     <div className="signin-field">
-      <label htmlFor="admin-password">Administrator password</label>
+      <label htmlFor="admin-password">{location.hostname === "localhost" ? "Website password" : "Administrator password"}</label>
       <span className="password">
         <input
           id="admin-password"

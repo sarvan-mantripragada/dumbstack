@@ -104,7 +104,7 @@ func nativeCommand(args []string) bool {
 			}
 			if mode == "dependencies" && len(args) == 2 && len(packages) > 0 {
 				requireRoot()
-				confirm("PACKAGES")
+				confirmSetup("PACKAGES")
 				cmd := exec.Command(packages[0], packages[1:]...)
 				cmd.Stdin = os.Stdin
 				cmd.Stdout = os.Stdout
@@ -174,6 +174,12 @@ func requireRoot() {
 	ensure(os.Geteuid() == 0 && term.IsTerminal(0), "Use an interactive root terminal after reviewing the plan")
 	must(os.Setenv("PATH", "/usr/sbin:/usr/bin:/sbin:/bin"))
 }
+func confirmSetup(word string) {
+	if edition != "local" {
+		confirm(word)
+	}
+}
+
 func confirm(word string) {
 	fmt.Printf("\n  Type %s to continue  › ", word)
 	var answer string
@@ -271,8 +277,12 @@ func installFresh(access string) {
 	}
 	fmt.Println("This creates service accounts, /etc/mynode, /opt/mynode-managed, systemd units and the private network on", uplink)
 	fmt.Println("Review guest isolation and firewall forwarding first. Existing services and firewall defaults will be preserved.")
-	confirm("INSTALL")
-	pw := hidden("Administrator password (8+ characters)")
+	confirmSetup("INSTALL")
+	label := "Administrator password (8+ characters)"
+	if access == "local" {
+		label = "Set password for website login (8–128 characters)"
+	}
+	pw := hidden(label)
 	ensure(validPassword(pw) && pw == hidden("Repeat password"), "Invalid password or mismatch")
 	salt, _ := hex.DecodeString(nonce())
 	hash, e := pbkdf2.Key(sha256.New, pw, salt, 600000, 32)
