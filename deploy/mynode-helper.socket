@@ -1,0 +1,12 @@
+[Unit]
+Description=Private dumbstack VM operation socket
+
+[Socket]
+ListenStream=/run/mynode-helper.sock
+SocketUser=root
+SocketGroup=mynode
+SocketMode=0660
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

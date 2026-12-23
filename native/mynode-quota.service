@@ -1,0 +1,25 @@
+[Unit]
+Description=dumbstack VM CPU quota reconciliation
+After=incus.service
+Wants=incus.service
+Before=mynode-helper.service
+
+[Service]
+ExecStart=/opt/mynode-managed/dumbstack quota
+RuntimeDirectory=mynode-quota
+RuntimeDirectoryMode=0755
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_SYS_PTRACE
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

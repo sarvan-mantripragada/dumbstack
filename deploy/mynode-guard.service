@@ -1,0 +1,13 @@
+[Unit]
+Description=dumbstack bridge isolation
+Before=incus.service
+After=ufw.service nftables.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStartPre=/usr/sbin/nft --check -f /etc/mynode-guard.nft
+ExecStart=/usr/sbin/nft -f /etc/mynode-guard.nft
+
+[Install]
+RequiredBy=incus.service

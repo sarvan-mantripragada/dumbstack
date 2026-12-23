@@ -1,0 +1,36 @@
+[Unit]
+Requires=mynode-helper.socket
+After=mynode-helper.socket
+Description=dumbstack private VM control panel
+After=network-online.target incus.service tailscaled.service
+Wants=network-online.target
+
+[Service]
+Environment=MYNODE_SOCKET=/run/mynode-helper.sock
+InaccessiblePaths=-/var/lib/incus -/var/lib/mynode-helper
+User=mynode
+Group=mynode
+WorkingDirectory=/opt/mynode-managed
+Environment=HOME=/var/lib/mynode
+EnvironmentFile=/etc/mynode/host
+LoadCredential=admin:/etc/mynode/admin
+StateDirectory=mynode
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/opt/mynode-managed/dumbstack serve
+Restart=on-failure
+RestartSec=30
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,15 @@
+# Project status
+
+**Linux amd64 preview**
+
+- The application binary embeds the production frontend, portal, VM worker, CPU quota manager and interactive setup wizard.
+- The optional pairing commands use mDNS, certificate verification, one-use codes and independent Tailscale identities. A separate Headscale deployment is required.
+- Local tests cover the Go API, VM resource reservations, guest access modes, backup safeguards, pairing limits and browser interactions.
+- A loopback integration test with Headscale 0.29.9 enrolled two devices and verified that revoking a device closed its encrypted connection.
+
+## Remaining validation
+
+- Fresh installation and rollback on clean Ubuntu and Arch hosts.
+- Real LAN discovery and remote access behind different NAT configurations.
+- Full guest lifecycle, backup recovery and SSH forwarding on disposable VMs.
+- Migration of existing installations with live workloads.

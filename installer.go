@@ -1,0 +1,303 @@
+package main
+
+import (
+	"crypto/pbkdf2"
+	"crypto/sha256"
+	"embed"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"golang.org/x/term"
+	"net"
+	"net/netip"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+)
+
+//go:embed native/*.service deploy/mynode-helper.socket deploy/mynode-guard.service deploy/mynode.nft
+var bundle embed.FS
+
+const installDir = "/opt/mynode-managed"
+const binary = installDir + "/dumbstack"
+
+func nativeCommand(args []string) bool {
+	if len(args) == 0 {
+		return false
+	}
+	mode := args[0]
+	if os.Geteuid() == 0 {
+		must(os.Setenv("PATH", "/usr/sbin:/usr/bin:/sbin:/bin"))
+	}
+	if mode != "mesh" && mode != "setup-host" && mode != "check-host" && mode != "install" && mode != "dependencies" && mode != "update" && mode != "agent" && mode != "quota" {
+		return false
+	}
+	failure := guard(func() {
+		if mode == "mesh" {
+			meshCommand(args[1:])
+			return
+		}
+		ensure(len(args) == 1 || len(args) == 2 && (mode == "setup-host" || mode == "dependencies" && args[1] == "--apply" || mode == "install" && args[1] == "--plan" || mode == "update"), "Invalid arguments")
+		switch mode {
+		case "setup-host":
+			ensure(len(args) == 2, "Missing setup choice")
+			localSetup(args[1])
+		case "check-host":
+			checkHost()
+		case "agent":
+			startAgent()
+		case "quota":
+			runQuota()
+		case "install", "dependencies":
+			if mode == "install" && len(args) == 1 {
+				wizard()
+				return
+			}
+			fmt.Println("Single host · Linux amd64 · authenticated Tailscale with unused Serve configuration\nPrivate Incus project and pool mynode · bridge mynode0 172.31.255.0/24 · scoped nftables isolation\nLocal portal on 127.0.0.1:8787 · HTTPS through Tailscale Serve · no VM creation")
+			packages := dependencyPlan()
+			if len(packages) == 0 {
+				fmt.Println("No missing packages detected")
+			}
+			if len(packages) > 0 {
+				fmt.Println("Package command:", strings.Join(packages, " "))
+			}
+			if mode == "dependencies" && len(args) == 2 && len(packages) > 0 {
+				requireRoot()
+				confirm("PACKAGES")
+				cmd := exec.Command(packages[0], packages[1:]...)
+				cmd.Stdin = os.Stdin
+				cmd.Stdout = os.Stdout
+				cmd.Stderr = os.Stderr
+				must(cmd.Run())
+				return
+			}
+			return
+		case "update":
+			ensure(len(args) == 2, "Supply the trusted release SHA256")
+			requireRoot()
+			updateNative(args[1])
+		}
+	})
+	if failure != nil {
+		if reason, ok := failure.(refusal); ok {
+			fmt.Fprintln(os.Stderr, reason)
+		} else {
+			fmt.Fprintln(os.Stderr, "Operation stopped. Inspect local configuration before retrying.")
+		}
+		os.Exit(1)
+	}
+	return true
+}
+func dependencyPlan() []string {
+	var cmd, pkgs []string
+	if _, err := exec.LookPath("pacman"); err == nil {
+		cmd = strings.Fields("pacman -S --needed")
+		pkgs = strings.Fields("incus dnsmasq qemu-desktop edk2-ovmf nftables cdrtools iproute2 tailscale")
+	} else if _, err := exec.LookPath("apt-get"); err == nil {
+		cmd = strings.Fields("apt-get install --no-install-recommends --no-upgrade --no-remove")
+		pkgs = strings.Fields("incus incus-client dnsmasq-base qemu-system-x86 qemu-utils ovmf nftables genisoimage iproute2")
+	} else {
+		panic(refusal("Ubuntu or Arch required"))
+	}
+	count := len(cmd)
+	for _, pkg := range pkgs {
+		if pkg == "qemu-desktop" && spiceAvailable() {
+			if _, err := exec.LookPath("qemu-img"); err == nil {
+				continue
+			}
+		}
+		if cmd[0] == "pacman" {
+			if _, err := commandOutput(5, "", "pacman", "-Q", pkg); err == nil {
+				continue
+			}
+		} else {
+			if s, _ := commandOutput(5, "", "dpkg-query", "-W", "-f=\u0024{Status}", pkg); s == "install ok installed" {
+				continue
+			}
+		}
+		cmd = append(cmd, pkg)
+	}
+	if cmd[0] == "apt-get" && !spiceAvailable() {
+		if _, err := commandOutput(5, "", "apt-cache", "show", "qemu-system-modules-spice"); err == nil {
+			if s, _ := commandOutput(5, "", "dpkg-query", "-W", "-f=${Status}", "qemu-system-modules-spice"); s != "install ok installed" {
+				cmd = append(cmd, "qemu-system-modules-spice")
+			}
+		}
+	}
+	if count == len(cmd) {
+		return nil
+	}
+	return cmd
+}
+func requireRoot() {
+	ensure(os.Geteuid() == 0 && term.IsTerminal(0), "Use an interactive root terminal after reviewing the plan")
+	must(os.Setenv("PATH", "/usr/sbin:/usr/bin:/sbin:/bin"))
+}
+func confirm(word string) {
+	fmt.Printf("Type %s to proceed: ", word)
+	var answer string
+	_, e := fmt.Scanln(&answer)
+	ensure(e == nil && answer == word, "Cancelled")
+}
+func hidden(label string) string {
+	fmt.Print(label, " : ")
+	data, e := term.ReadPassword(0)
+	fmt.Println()
+	must(e)
+	defer clear(data)
+	ensure(len(data) > 0 && len(data) <= 1024, "Missing or invalid input")
+	return string(data)
+}
+func newFile(path string, data []byte, mode os.FileMode) {
+	f, e := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_EXCL, mode)
+	must(e)
+	defer f.Close()
+	_, e = f.Write(data)
+	must(e)
+	must(f.Sync())
+}
+func absent(path string) {
+	_, e := os.Lstat(path)
+	ensure(os.IsNotExist(e), "Existing or inaccessible path "+path)
+}
+func system(cmd string, args ...string) string {
+	s, e := commandOutput(150, "", cmd, args...)
+	ensure(e == nil, "Failed step "+cmd+" "+strings.Join(args, " "))
+	return s
+}
+func bundled(name string) string { b, e := bundle.ReadFile(name); must(e); return string(b) }
+func installFresh(access string) {
+	hardware()
+	for _, p := range []string{installDir, "/etc/mynode", "/etc/mynode-guard.nft", "/var/lib/mynode", "/var/lib/mynode-helper", "/sys/class/net/mynode0", "/run/mynode-helper.sock"} {
+		absent(p)
+	}
+	for _, user := range []string{"mynode", "mynode-helper"} {
+		for _, kind := range []string{"passwd", "group"} {
+			_, e := commandOutput(5, "", "getent", kind, user)
+			ensure(e != nil, "Existing service account")
+		}
+	}
+	if _, err := exec.LookPath("tailscale"); err != nil {
+		panic(refusal("Sign in to Tailscale first"))
+	}
+	var status, serve row
+	must(json.Unmarshal([]byte(system("tailscale", "status", "--json")), &status))
+	self := status.object("Self")
+	host := strings.TrimSuffix(self.str("DNSName"), ".")
+	login := status.object("User").object(fmt.Sprintf("%.0f", self.num("UserID"))).str("LoginName")
+	ensure(status["BackendState"] == "Running" && regexp.MustCompile("^[a-z0-9-]+[.][a-z0-9.-]+[.]ts[.]net$").MatchString(host) && regexp.MustCompile("^[a-zA-Z0-9_+@.-]+$").MatchString(login), "Use a signed-in personal Tailscale device with MagicDNS")
+	must(json.Unmarshal([]byte(system("tailscale", "serve", "status", "--json")), &serve))
+	ensure(len(serve) == 0, "Serve configuration already exists")
+	l, e := net.Listen("tcp4", "127.0.0.1:8787")
+	ensure(e == nil, "Port occupied")
+	l.Close()
+	var routes []row
+	must(json.Unmarshal([]byte(system("ip", "-j", "-4", "route", "show")), &routes))
+	uplink := ""
+	for _, r := range routes {
+		if r["dst"] == "default" {
+			ensure(uplink == "", "Multiple uplinks require manual review")
+			uplink = r.str("dev")
+		} else if p, e := netip.ParsePrefix(r.str("dst")); e == nil {
+			ensure(!p.Overlaps(netip.MustParsePrefix("172.31.255.0/24")), "Network conflict")
+		}
+	}
+	ensure(regexp.MustCompile("^[a-zA-Z0-9_.-]{1,15}$").MatchString(uplink) && uplink != "tailscale0", "Review uplink")
+	nft := strings.ReplaceAll(bundled("deploy/mynode.nft"), "{{UPLINK}}", uplink)
+	_, e = commandOutput(10, nft, "nft", "--check", "-f", "-")
+	ensure(e == nil, "Cannot apply private bridge guard")
+	units := map[string]string{}
+	for _, file := range strings.Fields("native/mynode.service native/mynode-helper.service native/mynode-quota.service deploy/mynode-guard.service deploy/mynode-helper.socket") {
+		name := filepath.Base(file)
+		absent("/etc/systemd/system/" + name)
+		ensure(system("systemctl", "show", "-p", "LoadState", "--value", name) == "not-found", "Existing unit")
+		units[name] = bundled(file)
+		if name == "mynode-helper.service" {
+			units[name] = helperConfig(units[name], access)
+		}
+	}
+	fmt.Println("This creates service accounts, /etc/mynode, /opt/mynode-managed, systemd units and the private network on", uplink)
+	fmt.Println("Review guest isolation and firewall forwarding first. Existing services and firewall defaults will be preserved.")
+	confirm("INSTALL")
+	pw := hidden("Administrator password")
+	ensure(validPassword(pw) && pw == hidden("Repeat password"), "Invalid password or mismatch")
+	salt, _ := hex.DecodeString(nonce())
+	hash, e := pbkdf2.Key(sha256.New, pw, salt, 600000, 32)
+	must(e)
+	client, secret := "", ""
+	if access == "tailscale" {
+		client, secret = hidden("OAuth client ID"), hidden("OAuth secret")
+	}
+	system("systemctl", "start", "incus.service")
+	ensure(system("incus", "config", "get", "core.https_address") == "", "Incus remote listener")
+	for _, kind := range []string{"project", "storage", "network"} {
+		var rows []row
+		must(json.Unmarshal([]byte(system("incus", kind, "list", "--format=json")), &rows))
+		for _, r := range rows {
+			ensure(r["name"] != "mynode" && r["name"] != "mynode0", "Existing Incus resources")
+		}
+	}
+	must(os.Mkdir("/etc/mynode", 0700))
+	must(os.Mkdir(installDir, 0755))
+	data, e := os.ReadFile("/proc/self/exe")
+	must(e)
+	newFile(binary, data, 0755)
+	for name, value := range map[string]string{"admin": fmt.Sprintf("%x:%x", salt, hash), "client": client, "secret": secret, "host": "ADMIN_LOGIN=" + login + "\nORIGIN=https://" + host + "\nDUMBSTACK_HOST=" + strings.Split(host, ".")[0] + "\n", "uplink": "MYNODE_UPLINKS=" + uplink + "\n"} {
+		if value == "" {
+			continue
+		}
+		newFile("/etc/mynode/"+name, []byte(value), 0600)
+	}
+	for _, user := range []string{"mynode", "mynode-helper"} {
+		system("useradd", "--system", "--user-group", "--home-dir", "/var/lib/"+user, "--no-create-home", "--shell", "/usr/sbin/nologin", user)
+	}
+	newFile("/etc/mynode-guard.nft", []byte(nft), 0600)
+	for name, content := range units {
+		newFile("/etc/systemd/system/"+name, []byte(content), 0644)
+	}
+	system("systemctl", "daemon-reload")
+	system("systemctl", "enable", "--now", "mynode-guard.service")
+	system("incus", "project", "create", "mynode", "-c", "features.networks=false")
+	system("incus", "storage", "create", "mynode", "dir")
+	system("incus", "network", "create", "mynode0", "ipv4.address=172.31.255.1/24", "ipv4.nat=true", "ipv4.firewall=false", "ipv6.address=none")
+	for _, p := range []string{"mynode", "mynode-offline"} {
+		system("incus", "--project", "mynode", "profile", "create", p)
+		system("incus", "--project", "mynode", "profile", "device", "add", p, "root", "disk", "path=/", "pool=mynode")
+	}
+	system("incus", "--project", "mynode", "profile", "device", "add", "mynode", "eth0", "nic", "name=eth0", "network=mynode0")
+	newFile(installDir+"/native", []byte("v1"), 0600)
+	system("systemctl", "enable", "--now", "incus.service", "mynode-helper.socket", "mynode-quota.service", "mynode-helper.service", "mynode.service")
+	verifyServices()
+	system("tailscale", "serve", "--bg", "http://127.0.0.1:8787")
+	fmt.Println("Open https://" + host)
+}
+func verifyServices() {
+	time.Sleep(3 * time.Second)
+	for _, unit := range []string{"mynode.service", "mynode-helper.service", "mynode-quota.service"} {
+		system("systemctl", "is-active", unit)
+	}
+}
+func updateNative(sum string) {
+	ensure(readText(installDir+"/native") == "v1" && digestFile("/proc/self/exe") == sum, "Expected a native install and matching release checksum")
+	confirm("UPDATE")
+	next := binary + "." + nonce()
+	data, e := os.ReadFile("/proc/self/exe")
+	must(e)
+	newFile(next, data, 0755)
+	prev := binary + ".previous-" + nonce()
+	must(os.Link(binary, prev))
+	must(os.Rename(next, binary))
+	restart := func() {
+		system("systemctl", "restart", "mynode-quota.service", "mynode-helper.service", "mynode.service")
+		verifyServices()
+	}
+	if guard(restart) != nil {
+		must(os.Rename(prev, binary))
+		restart()
+		panic(refusal("Restored previous binary"))
+	}
+	fmt.Println("Update complete. Previous binary retained at", prev)
+}

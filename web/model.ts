@@ -1,0 +1,55 @@
+export type VM = {
+  failure?: string;
+  username: string;
+  password_login: number;
+  volumes: { name: string; gb: number }[];
+  name: string;
+  uid: string;
+  image: string;
+  stage: string;
+  status: string;
+  cpu: number;
+  ram: number;
+  disk: number;
+  ip: string;
+  dns: string;
+  online: boolean;
+  uptime?: number;
+  created: number;
+  history?: number[][];
+  storage: number;
+  snaps: string[];
+  scheduled: number;
+  folder?: string;
+  retention?: number;
+};
+export type State = {
+  vms: VM[];
+  images: Record<string, string>;
+  keys: { name: string }[];
+  events: { event: string; at: number }[];
+  backups: string[];
+  archives?: {
+    file: string;
+    uid: string | null;
+    created: number;
+    location: string;
+    bytes: number;
+    scheduled: number;
+  }[];
+  enabled: boolean;
+  guest_tailscale?: boolean;
+  host: {
+    threads?: number;
+    cpu_budget?: number;
+    half_cpu?: boolean;
+    samples?: [number, number, number, number | null, number | null][];
+    cpu: number;
+    ram: number;
+    disk: number;
+    total: number[];
+    allocated: number[];
+    free: number[];
+  };
+};
+export const date = (t: number) => new Date(t * 1000).toLocaleString();
