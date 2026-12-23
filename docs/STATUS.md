@@ -24,3 +24,7 @@
 
 Local, Private LAN and Remote are available for fresh hosts. T2 supports a single private IPv4 subnet with a pinned self-signed certificate. T3 uses existing Tailscale Serve integration with optional guest enrollment. Fresh privileged installs, real LAN firewall tests, end-to-end remote enrollment, certificate rotation and topology migration remain unverified or pending.
 All 23 Go tests and browser checks passed. Verified LAN TLS and subnet filtering using isolated loopback sockets.
+
+## Separate installers · v0.3.0
+
+Local starts directly. LAN and Tailscale ask for the device role once. Client guidance makes no host changes. The Go suite and client terminal checks passed. Fresh privileged setup and live VM access remain pending.

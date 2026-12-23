@@ -2,32 +2,33 @@
 
 Manage KVM virtual machines from a private dashboard on your Linux laptop or server.
 
-## Download for Linux x86-64
+## Download one installer
 
-| File | What it does |
+For Linux x86-64. Choose the file that matches where you want to connect.
+
+| Download | Where to run it |
 | --- | --- |
-| **[⬇ dumbstack](https://github.com/sarvan-mantripragada/dumbstack/releases/latest/download/dumbstack)** | Runs setup and includes the dashboard, VM manager and console. |
-| **[⬇ dumbstack.sha256](https://github.com/sarvan-mantripragada/dumbstack/releases/latest/download/dumbstack.sha256)** | Checks that the executable matches the release. |
+| **[dumbstack-local](https://github.com/sarvan-mantripragada/dumbstack/releases/download/v0.3.0/dumbstack-local)** | One computer. Opens setup directly for a localhost dashboard. |
+| **[dumbstack-lan](https://github.com/sarvan-mantripragada/dumbstack/releases/download/v0.3.0/dumbstack-lan)** | Server and client on the same private subnet. |
+| **[dumbstack-tailscale](https://github.com/sarvan-mantripragada/dumbstack/releases/download/v0.3.0/dumbstack-tailscale)** | Private remote access over Tailscale. |
 
-[All releases](https://github.com/sarvan-mantripragada/dumbstack/releases) · [What gets installed](INSTALL.md) · [Setup guide](docs/NATIVE.md)
+[Checksums](https://github.com/sarvan-mantripragada/dumbstack/releases/download/v0.3.0/SHA256SUMS) · [What gets installed](INSTALL.md) · [Setup guide](docs/NATIVE.md)
 
-## Get started
+## Run it
 
-Use a fresh Ubuntu or Arch Linux machine with KVM and systemd. Download both files above into the same folder. Open a terminal in that folder on your Linux laptop or server and run as your regular user.
+On your Linux computer, open a terminal in the download folder. Run **one** command as a regular user.
 
-```sh
-sha256sum -c dumbstack.sha256 && chmod +x dumbstack && ./dumbstack
-```
+| Edition | Command |
+| --- | --- |
+| Local | `chmod +x dumbstack-local && ./dumbstack-local` |
+| Private LAN | `chmod +x dumbstack-lan && ./dumbstack-lan` |
+| Tailscale | `chmod +x dumbstack-tailscale && ./dumbstack-tailscale` |
 
-Choose where to run your VMs. Setup asks before installing packages or configuring the host. You create the first VM from the dashboard.
+Local starts setup immediately. For LAN or Tailscale, run the matching file on your server first and choose **1 · Server**. On your laptop, **2 · Client** shows browser connection instructions without installing services. You can also open the printed dashboard URL directly.
 
-| Mode | Open the dashboard | VM access |
-| --- | --- | --- |
-| **Local only** | [localhost:8788](http://localhost:8788) on this machine | Browser console |
-| **Private LAN** | Server’s private HTTPS address on port 9443 | Browser console from the selected subnet |
-| **Remote** | Private Tailscale Serve URL | Browser console and optional SSH over Tailscale |
+Use a fresh Ubuntu or Arch Linux host with KVM and systemd. Setup requests approval for privileged changes and prompts privately for credentials. It creates no VMs. Existing deployments need separate migration.
 
-For LAN, verify the certificate fingerprint shown by setup before signing in. Remote requires a personal Tailscale login with MagicDNS and HTTPS enabled. Existing installations need a separate migration. Review [testing and limitations](docs/STATUS.md) before using a production host.
+For LAN, compare the certificate fingerprint with the server output before signing in. Tailscale requires a signed-in personal server with MagicDNS and HTTPS. The default Tailscale server setup also requires a scoped OAuth client for automatic VM enrollment.
 
 ## What gets installed
 
@@ -52,6 +53,6 @@ bash build.sh
 (cd web && npm test)
 ```
 
-The [build script](build.sh) compiles the dashboard, runs Go tests and writes both release files to `dist/`.
+The [build script](build.sh) compiles the dashboard, runs Go tests and writes three executables and SHA256SUMS to `dist/`.
 
 [MIT license](LICENSE)

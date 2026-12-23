@@ -10,5 +10,9 @@ fi
 go mod verify
 go test -trimpath -tags netgo,osusergo,sqlite_omit_load_extension -timeout 90s ./...
 mkdir -p dist
-CGO_ENABLED=1 go build -buildvcs=false -trimpath -tags netgo,osusergo,sqlite_omit_load_extension -ldflags '-s -w -linkmode external -extldflags=-static' -o dist/dumbstack ./app
-(cd dist && sha256sum dumbstack > dumbstack.sha256)
+for edition in local lan tailscale; do
+  CGO_ENABLED=1 go build -buildvcs=false -trimpath -tags netgo,osusergo,sqlite_omit_load_extension \
+    -ldflags "-s -w -linkmode external -extldflags=-static -X main.edition=$edition" \
+    -o "dist/dumbstack-$edition" ./app
+done
+(cd dist && sha256sum dumbstack-{local,lan,tailscale} > SHA256SUMS)

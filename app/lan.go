@@ -17,7 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"strconv"
+
 	"time"
 )
 
@@ -25,10 +25,13 @@ func validLAN(p netip.Prefix) bool {
 	return p.IsValid() && p.Addr().Is4() && p.Addr().IsPrivate() && p.Masked().Addr().IsPrivate() && p.Bits() >= 16 && p.Bits() <= 30 && !p.Overlaps(netip.MustParsePrefix("172.31.255.0/24"))
 }
 func lanAddress(p netip.Prefix) string { return p.Addr().String() + ":9443" }
+
+var selectedLAN string
+
 func chooseLAN() (netip.Prefix, string) {
 	interfaces, e := net.Interfaces()
 	must(e)
-	var options, names []string
+	var names []string
 	var candidates []netip.Prefix
 	for _, i := range interfaces {
 		if i.Flags&net.FlagUp == 0 || i.Flags&(net.FlagLoopback|net.FlagPointToPoint) != 0 || !regexp.MustCompile("^[a-zA-Z0-9_.-]{1,15}$").MatchString(i.Name) {
@@ -43,17 +46,17 @@ func chooseLAN() (netip.Prefix, string) {
 		}
 		for _, a := range addrs {
 			p, err := netip.ParsePrefix(a.String())
-			if err != nil || !validLAN(p) {
+			if err != nil || !validLAN(p) || (selectedLAN != "" && selectedLAN != p.Addr().String()) {
 				continue
 			}
-			options = append(options, i.Name+"   https://"+lanAddress(p)+"   "+p.Masked().String())
+
 			names = append(names, i.Name)
 			candidates = append(candidates, p)
 		}
 	}
-	ensure(len(options) > 0, "No active LAN adapter with private IPv4 and /16 to /30 prefix. Check the server network.")
-	n, _ := strconv.Atoi(choose("  Server interface and allowed subnet", options...))
-	return candidates[n-1], names[n-1]
+	ensure(len(names) > 0, "No active LAN adapter with private IPv4 and /16 to /30 prefix. Check the server network.")
+	ensure(len(names) == 1, "Multiple LAN addresses detected. Setup stopped to avoid exposing the wrong subnet. Select one with setup-host lan <private-ip>.")
+	return candidates[0], names[0]
 }
 
 func lanGuard(p netip.Prefix, device string) string {

@@ -1,12 +1,12 @@
 # What Dumbstack installs
 
-Download the [Linux executable](https://github.com/sarvan-mantripragada/dumbstack/releases/latest/download/dumbstack) and [checksum](https://github.com/sarvan-mantripragada/dumbstack/releases/latest/download/dumbstack.sha256). Only the executable gets installed. The dashboard and guest setup scripts are embedded in it.
-
-To review missing packages without installing anything, run these commands in the download folder on the **intended Linux host**.
+Choose [one installer](README.md#download-one-installer) and download the matching SHA256SUMS from the same release. On the intended Linux host, verify the selected file before running it. This example uses LAN. Replace `dumbstack-lan` with your filename for other editions.
 
 ```sh
-sha256sum -c dumbstack.sha256 && chmod +x dumbstack && ./dumbstack install --plan
+grep '  dumbstack-lan$' SHA256SUMS | sha256sum -c - && chmod +x dumbstack-lan && ./dumbstack-lan install --plan
 ```
+
+Server setup installs the chosen executable as `/opt/mynode-managed/dumbstack`. Client mode prints instructions and makes no changes.
 
 See the [setup guide](docs/NATIVE.md) for deployment options. The package plan covers dependencies. The tables below cover Dumbstack’s own changes.
 
@@ -55,7 +55,7 @@ Setup installs these units in `/etc/systemd/system/`. The links open the source 
 - Creates the `mynode` and `mynode-helper` system users and groups. The helper has privileged Incus access.
 - Starts and enables Incus. Creates the `mynode` project and directory storage pool, the `mynode` and `mynode-offline` profiles and the `mynode0` NAT bridge on `172.31.255.0/24`. Incus manages disk images and VM storage.
 - Applies scoped nftables rules. Private LAN adds interface and subnet restrictions. Remote configures Tailscale Serve.
-- SSH-based setup stages the executable under a private `/tmp/dumbstack.*` directory on the server. Native updates retain the previous executable under `/opt/mynode-managed/`.
+- Native updates retain the previous executable under `/opt/mynode-managed/`.
 
 Distribution packages and systemd also manage their own files and enablement links. Setup creates zero VMs. If setup stops partway through, inspect the existing installation before retrying.
 

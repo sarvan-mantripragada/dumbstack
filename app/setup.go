@@ -1,11 +1,12 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
 	"golang.org/x/term"
+	"io"
 	"os"
 	"os/exec"
-	"regexp"
 	"strings"
 )
 
@@ -20,23 +21,69 @@ func guestRemote() bool {
 	}
 }
 
-func choose(prompt string, options ...string) string {
-	fmt.Println("\n" + prompt)
-	for i, o := range options {
-		fmt.Printf("  %d   %s\n", i+1, o)
+// Set by build.sh. The setup flow does not depend on the filename.
+var edition = "local"
+
+func heading(label string) {
+	if term.IsTerminal(1) && os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb" {
+		label = "\033[1;36m" + label + "\033[0m"
 	}
-	for {
-		fmt.Print("› ")
-		var answer string
-		_, e := fmt.Scanln(&answer)
-		ensure(e == nil && answer != "q", "Setup cancelled")
-		for i := range options {
-			if answer == fmt.Sprint(i+1) {
-				return answer
-			}
+	fmt.Printf("\n  %s\n", label)
+}
+func serverRole(in io.Reader, out io.Writer) bool {
+	fmt.Fprint(out, `
+  Is this the server or the client?
+
+    1   Server    Run VMs on this machine
+    2   Client    Connect to the dashboard
+
+  Choose 1 or 2  ·  q to quit  › `)
+	scanner := bufio.NewScanner(in)
+	for scanner.Scan() {
+		switch strings.ToLower(strings.TrimSpace(scanner.Text())) {
+		case "1", "s", "server":
+			return true
+		case "2", "c", "client":
+			return false
+		case "q", "quit":
+			panic(refusal("Setup cancelled"))
 		}
-		fmt.Println("Choose a number or q to cancel.")
+		fmt.Fprint(out, "  Enter 1, 2 or q  › ")
 	}
+	panic(refusal("Setup cancelled"))
+}
+
+func clientInfo(mode string) string {
+	if mode == "lan" {
+		return `  1   Join the same subnet as your server.
+  2   Open the HTTPS address shown by the server on port 9443.
+  3   Compare the certificate fingerprint with the server.
+      Sign in only if the full SHA-256 value matches.`
+	}
+	return `  1   Connect Tailscale with the server administrator’s account.
+  2   Open the server’s private HTTPS address ending in .ts.net.
+  3   Sign in with your Dumbstack administrator password.`
+}
+
+func wizard() {
+	ensure(term.IsTerminal(0), "Start setup in an interactive terminal")
+	label, ok := map[string]string{"local": "Local", "lan": "Private LAN", "tailscale": "Tailscale"}[edition]
+	ensure(ok, "Unknown installer edition")
+	heading("Dumbstack   /   " + label)
+	fmt.Println("  ───────────────────────────────────────────────")
+	if edition != "local" {
+		if !serverRole(os.Stdin, os.Stdout) {
+			heading("Connect from this device")
+			fmt.Println(clientInfo(edition))
+			fmt.Println("\n  No client installation required.\n  Run this same file on the server first if needed.\n ")
+			return
+		}
+		heading("Server setup")
+		if edition == "tailscale" {
+			fmt.Println("  Dashboard via Tailscale Serve · Private VM enrollment\n  Have your scoped Tailscale OAuth credentials ready.")
+		}
+	}
+	localSetup(edition)
 }
 func interactive(program string, args ...string) {
 	cmd := exec.Command(program, args...)
@@ -51,72 +98,34 @@ func interactive(program string, args ...string) {
 	}
 }
 
-var sshAlias = regexp.MustCompile("^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$")
-var stageDir = regexp.MustCompile("^/tmp/dumbstack[.][A-Za-z0-9]{10}$")
-
-func wizard() {
-	ensure(term.IsTerminal(0), "Start setup in an interactive terminal")
-	fmt.Println("\n  Dumbstack  /  Setup     ·     q to cancel")
-	mode := choose("  Setup mode", "Local only  ·  This computer", "Private LAN ·  Server on your subnet", "Remote      ·  Private access over Tailscale")
-	if mode == "1" {
-		localSetup("local")
-		return
-	}
-	target := choose("  Host  ·  Where will VMs run?", "This computer", "Remote server over SSH")
-	access := "lan"
-	if mode == "3" {
-		access = "console"
-		if choose("  VM access  ·  How will you connect?", "Private SSH over Tailscale + console", "Console only") == "1" {
-			access = "tailscale"
-		}
-		fmt.Println("\n  Portal  ·  Private via host Tailscale in both modes. No VMs created.")
-	}
-	if target == "1" {
-		localSetup(access)
-		return
-	}
-	ensure(os.Geteuid() != 0, "Start setup as your normal laptop user to use your SSH configuration")
-	fmt.Print("Server SSH alias › ")
-	var alias string
-	_, err := fmt.Scanln(&alias)
-	ensure(err == nil && sshAlias.MatchString(alias), "Use an existing SSH alias")
-	fmt.Printf("Copy this Linux amd64 installer to a private temporary directory on %s and open setup there.\n", alias)
-	confirm("CONNECT")
-	path, e := commandOutput(30, "", "ssh", alias, "mktemp -d /tmp/dumbstack.XXXXXXXXXX")
-	ensure(e == nil && stageDir.MatchString(path), "Could not prepare server directory. Check SSH access.")
-	file := path + "/dumbstack"
-	src, e := os.Open("/proc/self/exe")
-	must(e)
-	defer src.Close()
-	copyCmd := exec.Command("ssh", alias, "umask 077 && cat > "+file+" && chmod 700 "+file)
-	copyCmd.Stdin = src
-	must(copyCmd.Run())
-	check, e := commandOutput(30, "", "ssh", alias, "sha256sum "+file)
-	ensure(e == nil && strings.HasPrefix(check, digestFile("/proc/self/exe")+" "), "Server checksum failed")
-	interactive("ssh", "-t", alias, file+" setup-host "+access)
-}
 func localSetup(access string) {
 	ensure(access == "lan" || access == "local" || access == "tailscale" || access == "console", "Unknown VM access selection")
+	ensure(access == edition || (edition == "tailscale" && access == "console"), "Use the matching Dumbstack installer for this mode")
 	if _, err := os.Lstat(installDir); err == nil {
-		panic(refusal("Existing Dumbstack or MyNode installation detected. Files preserved. Run ./dumbstack doctor to check the installation."))
+		panic(refusal("Existing Dumbstack or MyNode installation detected. Files preserved. Run this installer with the doctor command for details."))
 	}
 	absent(installDir)
 	absent("/etc/mynode")
 	exe, err := os.Executable()
 	must(err)
-	if access == "lan" {
-		fmt.Println("\n  Private LAN  ·  HTTPS on port 9443, browser console only")
-	} else if access == "local" {
-		fmt.Println("\n  Local only   ·  " + localOrigin + "\n  VM access    ·  Browser console")
-		_, err := os.Stat("/dev/kvm")
-		ensure(err == nil, "KVM unavailable. Check hardware virtualization before setup.")
-	} else if os.Geteuid() != 0 || len(dependencyPlan()) > 0 {
-		fmt.Println("\n  Checking host Tailscale…")
-		portalIdentity()
-		fmt.Println("  ✓ Connected · Portal hostname and owner verified")
+	if os.Geteuid() != 0 {
+		if access == "lan" {
+			lan, device := chooseLAN()
+			selectedLAN = lan.Addr().String()
+			fmt.Printf("  Dashboard   https://%s\n  Network     %s on %s\n  VM access   Browser console\n", lanAddress(lan), lan.Masked(), device)
+		} else if access == "local" {
+			fmt.Println("  Dashboard   " + localOrigin + "\n  VM access   Browser console")
+			_, err := os.Stat("/dev/kvm")
+			ensure(err == nil, "KVM unavailable. Check hardware virtualization before setup.")
+		} else {
+			fmt.Println("\n  Checking host Tailscale…")
+			portalIdentity()
+			fmt.Println("  ✓ Connected · Portal hostname and owner verified")
+		}
 	}
 	if plan := dependencyPlan(); len(plan) > 0 {
-		fmt.Println("\n  Packages  · ", strings.Join(plan, " "))
+		heading("Missing packages")
+		fmt.Println("  " + strings.Join(plan, " "))
 		if os.Geteuid() != 0 {
 			fmt.Printf("  Install missing dependencies\n  sudo %q dependencies --apply\n", exe)
 			confirm("CONTINUE")
@@ -128,14 +137,18 @@ func localSetup(access string) {
 	ensure(len(dependencyPlan()) == 0, "Missing host dependencies")
 	if os.Geteuid() != 0 {
 		if access == "lan" {
-			fmt.Printf("\n  Configure Incus, guest isolation, system services and subnet HTTPS.\n  sudo %q setup-host lan\n", exe)
+			fmt.Printf("\n  Configure Incus, guest isolation, system services and subnet HTTPS.\n  sudo %q setup-host lan %s\n", exe, selectedLAN)
 		} else if access == "local" {
 			fmt.Printf("\n  Configure Incus, private bridge, firewall guard and services.\n  sudo %q setup-host local\n", exe)
 		} else {
 			fmt.Printf("\n  Host setup  ·  Incus, private bridge, firewall guard and services\n  Portal      ·  Tailscale Serve\n  VM access   ·  %[2]s\n\n  sudo %[1]q setup-host %[2]s\n", exe, access)
 		}
 		confirm("CONTINUE")
-		interactive("sudo", exe, "setup-host", access)
+		args := []string{exe, "setup-host", access}
+		if selectedLAN != "" {
+			args = append(args, selectedLAN)
+		}
+		interactive("sudo", args...)
 		return
 	}
 	requireRoot()

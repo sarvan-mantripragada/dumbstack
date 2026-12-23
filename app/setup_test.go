@@ -34,13 +34,18 @@ func TestSetupAccess(t *testing.T) {
 		}
 	}
 }
-func TestSetupTarget(t *testing.T) {
-	for _, s := range []string{"-oProxyCommand=x", "server;false", "bad host", "../host"} {
-		if sshAlias.MatchString(s) {
-			t.Fatal("unsafe alias")
+func TestRolePrompt(t *testing.T) {
+	for _, answer := range []string{"1", "server", "2", "Client", "invalid\n2"} {
+		var out strings.Builder
+		server := serverRole(strings.NewReader(answer+"\n"), &out)
+		if server != (answer == "1" || answer == "server") || strings.Count(out.String(), "?") != 1 {
+			t.Fatal(answer)
 		}
 	}
-	if !sshAlias.MatchString("server") || stageDir.MatchString("/tmp/dumbstack.x;bad") {
-		t.Fatal("staging")
+	if guard(func() { serverRole(strings.NewReader("q\n"), &strings.Builder{}) }) == nil {
+		t.Fatal("cancel ignored")
+	}
+	if !strings.Contains(clientInfo("lan"), "9443") || !strings.Contains(clientInfo("tailscale"), ".ts.net") {
+		t.Fatal("incorrect connection instructions")
 	}
 }
