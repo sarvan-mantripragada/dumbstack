@@ -61,7 +61,7 @@ func TestLocalPortal(t *testing.T) {
 }
 func TestLocalInstallConfig(t *testing.T) {
 	env := hostEnvironment("local", "", "")
-	unit := helperConfig(bundled("systemd/mynode-helper.service"), "local")
+	unit := helperConfig(bundled("systemd/dumbstack-helper.service"), "local")
 	if !strings.Contains(env, "ORIGIN="+localOrigin) || strings.Contains(env, "ADMIN_LOGIN") || strings.Contains(unit, "LoadCredential=") || !strings.Contains(unit, "DUMBSTACK_GUEST_ACCESS=local") {
 		t.Fatal("local mode configuration")
 	}

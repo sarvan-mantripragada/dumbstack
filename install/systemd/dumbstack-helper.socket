@@ -2,9 +2,9 @@
 Description=Private dumbstack VM operation socket
 
 [Socket]
-ListenStream=/run/mynode-helper.sock
+ListenStream=/run/dumbstack-helper.sock
 SocketUser=root
-SocketGroup=mynode
+SocketGroup=dumbstack
 SocketMode=0660
 RemoveOnStop=yes
 

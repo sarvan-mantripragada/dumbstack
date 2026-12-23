@@ -38,20 +38,20 @@ func TestReinstall(t *testing.T) {
 			env := hostEnvironment(access, "test.example.ts.net", "admin@example.com")
 			if access == "lan" {
 				env = "DUMBSTACK_MODE=lan\nDUMBSTACK_LAN=192.168.10.2/24\nORIGIN=https://192.168.10.2:9443\n"
-				write("/etc/mynode/lan.key", "fixture")
-				write("/etc/mynode/lan.crt", "fixture")
+				write("/etc/dumbstack/lan.key", "fixture")
+				write("/etc/dumbstack/lan.crt", "fixture")
 			}
 			if access == "tailscale" {
-				write("/etc/mynode/client", "fixture")
-				write("/etc/mynode/secret", "fixture")
+				write("/etc/dumbstack/client", "fixture")
+				write("/etc/dumbstack/secret", "fixture")
 			}
-			write("/etc/mynode/host", env)
+			write("/etc/dumbstack/host", env)
 			write(installDir+"/native", "v1")
-			write("/etc/mynode/admin", "preserved")
-			write("/etc/mynode/uplink", "fixture")
-			write("/etc/mynode-guard.nft", "fixture")
-			write("/var/lib/mynode-helper/cloud.db", "VM data")
-			write("/etc/systemd/system/mynode-guard.service", "guard")
+			write("/etc/dumbstack/admin", "preserved")
+			write("/etc/dumbstack/uplink", "fixture")
+			write("/etc/dumbstack-guard.nft", "fixture")
+			write("/var/lib/dumbstack-helper/cloud.db", "VM data")
+			write("/etc/systemd/system/dumbstack-guard.service", "guard")
 			fail := false
 			run := func(cmd string, args ...string) string {
 				if cmd == "tailscale" {
@@ -73,14 +73,14 @@ func TestReinstall(t *testing.T) {
 			if guard(restore) == nil {
 				t.Fatal("accepted broken install")
 			}
-			for _, name := range []string{binary, commandPath, "/etc/systemd/system/mynode.service"} {
+			for _, name := range []string{binary, commandPath, "/etc/systemd/system/dumbstack.service"} {
 				if _, err := os.Lstat(path(name)); !os.IsNotExist(err) {
 					t.Fatal(name)
 				}
 			}
 			fail = false
 			restore()
-			if read("/etc/systemd/system/mynode-helper.service") != installationUnits(access)["mynode-helper.service"] {
+			if read("/etc/systemd/system/dumbstack-helper.service") != installationUnits(access)["dumbstack-helper.service"] {
 				t.Fatal("guest access changed")
 			}
 			must(os.Remove(path(binary)))
@@ -91,11 +91,11 @@ func TestReinstall(t *testing.T) {
 			}
 			fail = false
 			restore()
-			if read(binary) != "new" || read("/etc/mynode/admin") != "preserved" || read("/var/lib/mynode-helper/cloud.db") != "VM data" || read("/etc/systemd/system/mynode-guard.service") != "guard" {
+			if read(binary) != "new" || read("/etc/dumbstack/admin") != "preserved" || read("/var/lib/dumbstack-helper/cloud.db") != "VM data" || read("/etc/systemd/system/dumbstack-guard.service") != "guard" {
 				t.Fatal("unexpected file change")
 			}
-			write("/etc/systemd/system/mynode.service", "custom")
-			if guard(restore) == nil || read("/etc/systemd/system/mynode.service") != "custom" {
+			write("/etc/systemd/system/dumbstack.service", "custom")
+			if guard(restore) == nil || read("/etc/systemd/system/dumbstack.service") != "custom" {
 				t.Fatal("custom service overwritten")
 			}
 		})

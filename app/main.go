@@ -90,10 +90,10 @@ func configure() (*portal, error) {
 	credentials := os.Getenv("CREDENTIALS_DIRECTORY")
 	u, err := url.Parse(p.origin)
 	local := os.Getenv("DUMBSTACK_MODE") == "local"
-	valid := local && p.origin == localOrigin && p.admin == "" && os.Getenv("MYNODE_LAPTOP_IP") == "" || os.Getenv("DUMBSTACK_MODE") == "" && err == nil && u.Scheme == "https" && u.Host != "" && p.origin == "https://"+u.Host && p.admin != ""
+	valid := local && p.origin == localOrigin && p.admin == "" && os.Getenv("DUMBSTACK_LAPTOP_IP") == "" || os.Getenv("DUMBSTACK_MODE") == "" && err == nil && u.Scheme == "https" && u.Host != "" && p.origin == "https://"+u.Host && p.admin != ""
 	if os.Getenv("DUMBSTACK_MODE") == "lan" {
 		p.lan, err = netip.ParsePrefix(os.Getenv("DUMBSTACK_LAN"))
-		valid = err == nil && validLAN(p.lan) && p.origin == "https://"+lanAddress(p.lan) && p.admin == "" && os.Getenv("MYNODE_LAPTOP_IP") == ""
+		valid = err == nil && validLAN(p.lan) && p.origin == "https://"+lanAddress(p.lan) && p.admin == "" && os.Getenv("DUMBSTACK_LAPTOP_IP") == ""
 	}
 	if !valid || !filepath.IsAbs(dir) || !filepath.IsAbs(credentials) {
 		return nil, errors.New("configuration")

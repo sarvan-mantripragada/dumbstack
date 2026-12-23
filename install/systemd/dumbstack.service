@@ -1,23 +1,23 @@
 [Unit]
-Requires=mynode-helper.socket
-After=mynode-helper.socket
+Requires=dumbstack-helper.socket
+After=dumbstack-helper.socket
 Description=dumbstack private VM control panel
 After=network-online.target incus.service tailscaled.service
 Wants=network-online.target
 
 [Service]
-Environment=MYNODE_SOCKET=/run/mynode-helper.sock
-InaccessiblePaths=-/var/lib/incus -/var/lib/mynode-helper
-User=mynode
-Group=mynode
-WorkingDirectory=/opt/mynode-managed
-Environment=HOME=/var/lib/mynode
-EnvironmentFile=/etc/mynode/host
-LoadCredential=admin:/etc/mynode/admin
-StateDirectory=mynode
+Environment=DUMBSTACK_SOCKET=/run/dumbstack-helper.sock
+InaccessiblePaths=-/var/lib/incus -/var/lib/dumbstack-helper
+User=dumbstack
+Group=dumbstack
+WorkingDirectory=/opt/dumbstack-managed
+Environment=HOME=/var/lib/dumbstack
+EnvironmentFile=/etc/dumbstack/host
+LoadCredential=admin:/etc/dumbstack/admin
+StateDirectory=dumbstack
 StateDirectoryMode=0700
 UMask=0077
-ExecStart=/opt/mynode-managed/dumbstack serve
+ExecStart=/opt/dumbstack-managed/dumbstack serve
 Restart=on-failure
 RestartSec=30
 NoNewPrivileges=yes

@@ -21,10 +21,10 @@ func (a *agent) offline(v row, seed bool) {
 	r := a.owned(v, true)
 	d := r.object("expanded_devices")
 	root := d.object("root")
-	ensure(r.object("config")["boot.autostart"] == "false" && root["pool"] == "mynode" && root["path"] == "/" && root["type"] == "disk" && ((!seed && len(d) == 1) || (seed && len(d) == 2 && d.object("seed")["source"] == "cloud-init:config" && d.object("seed")["type"] == "disk")), "Unsafe backup devices")
+	ensure(r.object("config")["boot.autostart"] == "false" && root["pool"] == "dumbstack" && root["path"] == "/" && root["type"] == "disk" && ((!seed && len(d) == 1) || (seed && len(d) == 2 && d.object("seed")["source"] == "cloud-init:config" && d.object("seed")["type"] == "disk")), "Unsafe backup devices")
 }
 func (a *agent) applySize(n string, s row) {
-	a.inc("config", "set", n, "limits.cpu="+cpuConfig(s), "user.mynode.cpu="+fmt.Sprint(s.num("cpu")), "limits.memory="+fmt.Sprint(s.integer("ram"))+"MiB")
+	a.inc("config", "set", n, "limits.cpu="+cpuConfig(s), "user.dumbstack.cpu="+fmt.Sprint(s.num("cpu")), "limits.memory="+fmt.Sprint(s.integer("ram"))+"MiB")
 }
 func (a *agent) operate(v, b row, daily bool) {
 	op, t, n, id := b.str("action"), b.str("target"), v.str("name"), v.str("uid")
@@ -55,7 +55,7 @@ func (a *agent) operate(v, b row, daily bool) {
 			for _, vol := range a.query("SELECT name FROM volumes WHERE uid=?", id) {
 				name := vol.str("name")
 				ensure(regexp.MustCompile("^data-[a-f0-9]{12}$").MatchString(name), "Unexpected volume")
-				a.inc("storage", "volume", "delete", "mynode", name)
+				a.inc("storage", "volume", "delete", "dumbstack", name)
 			}
 		}
 		a.exec("DELETE FROM volumes WHERE uid=?", id)
@@ -85,9 +85,9 @@ func (a *agent) operate(v, b row, daily bool) {
 		a.exec("UPDATE vm SET cpu=?,ram=?,disk=? WHERE uid=?", s.num("cpu"), s.integer("ram"), s.integer("disk"), id)
 	case "disk":
 		vol := "data-" + nonce()[:12]
-		a.inc("storage", "volume", "create", "mynode", vol, "--type=block", fmt.Sprintf("size=%dGiB", b.integer("gb")))
+		a.inc("storage", "volume", "create", "dumbstack", vol, "--type=block", fmt.Sprintf("size=%dGiB", b.integer("gb")))
 		a.exec("INSERT INTO volumes VALUES(?,?,?)", id, vol, b.integer("gb"))
-		a.inc("config", "device", "add", n, vol, "disk", "pool=mynode", "source="+vol)
+		a.inc("config", "device", "add", n, vol, "disk", "pool=dumbstack", "source="+vol)
 	case "snapshot", "discard", "restore":
 		var snaps []string
 		must(json.Unmarshal([]byte(v.str("snaps")), &snaps))
@@ -202,7 +202,7 @@ func (a *agent) export(v row, folder string, daily bool) {
 	for _, k := range strings.Fields("name image key username password_login node cpu ram disk") {
 		meta[k] = v[k]
 	}
-	a.inc("copy", n, t, "--instance-only", "--profile", "mynode-offline", "-c", "boot.autostart=false", "-c", "user.mynode="+owner)
+	a.inc("copy", n, t, "--instance-only", "--profile", "dumbstack-offline", "-c", "boot.autostart=false", "-c", "user.dumbstack="+owner)
 	defer a.removeTemp(tmp)
 	a.owned(tmp, true)
 	for _, vol := range a.query("SELECT name FROM volumes WHERE uid=?", v["uid"]) {
@@ -272,7 +272,7 @@ func (a *agent) recoverVM(uid string, b row) string {
 		ensure(digestFile(path) == r["sha"], "Digest mismatch")
 		t := "xi-" + nonce()[:20]
 		tmp := row{"name": t, "uid": m["owner"]}
-		a.inc("import", path, t, "--storage", "mynode")
+		a.inc("import", path, t, "--storage", "dumbstack")
 		defer a.removeTemp(tmp)
 		a.offline(tmp, true)
 		if original {
@@ -280,7 +280,7 @@ func (a *agent) recoverVM(uid string, b row) string {
 			newName := "xr-" + nonce()[:20]
 			old := "xo-" + nonce()[:20]
 			a.owned(v, true)
-			a.inc("copy", t, newName, "--instance-only", "--profile", "mynode", "-c", "boot.autostart=false", "-c", "user.mynode="+uid)
+			a.inc("copy", t, newName, "--instance-only", "--profile", "dumbstack", "-c", "boot.autostart=false", "-c", "user.dumbstack="+uid)
 			a.owned(row{"name": newName, "uid": uid}, true)
 			a.applySize(newName, v)
 			a.inc("move", n, old)

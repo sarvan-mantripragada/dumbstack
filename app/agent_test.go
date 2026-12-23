@@ -98,7 +98,7 @@ func TestOwnershipAndCleanup(t *testing.T) {
 		case "image":
 			return encode([]row{{"type": "virtual-machine", "architecture": "x86_64", "fingerprint": strings.Repeat("a", 64), "aliases": []row{{"name": "debian/13/cloud"}}}}), nil
 		case "list":
-			return encode([]row{{"type": "virtual-machine", "name": "guest-vm", "config": row{"user.mynode": nonce()}}}), nil
+			return encode([]row{{"type": "virtual-machine", "name": "guest-vm", "config": row{"user.dumbstack": nonce()}}}), nil
 		case "delete":
 			deleted = true
 		}
@@ -110,7 +110,7 @@ func TestOwnershipAndCleanup(t *testing.T) {
 	}
 }
 func TestNoPythonRuntime(t *testing.T) {
-	for _, unit := range []string{"mynode", "mynode-helper", "mynode-quota"} {
+	for _, unit := range []string{"dumbstack", "dumbstack-helper", "dumbstack-quota"} {
 		s := bundled("systemd/" + unit + ".service")
 		if strings.Contains(s, "python") || !strings.Contains(s, "ExecStart="+binary+" ") {
 			t.Fatal(unit)
@@ -127,7 +127,7 @@ func TestNativeSnapshotAndSchedule(t *testing.T) {
 	a.run = func(data string, args ...string) (string, error) {
 		switch args[0] {
 		case "list":
-			return encode([]row{{"type": "virtual-machine", "name": "vm-01", "status": "Stopped", "config": row{"user.mynode": uid}}}), nil
+			return encode([]row{{"type": "virtual-machine", "name": "vm-01", "status": "Stopped", "config": row{"user.dumbstack": uid}}}), nil
 		case "snapshot":
 			return "", nil
 		}

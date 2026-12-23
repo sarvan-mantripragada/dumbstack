@@ -12,12 +12,12 @@ import (
 
 type serviceRunner func(string, ...string) string
 
-var appUnits = []string{"mynode.service", "mynode-helper.socket", "mynode-helper.service"}
+var appUnits = []string{"dumbstack.service", "dumbstack-helper.socket", "dumbstack-helper.service"}
 
 func installedOrigin(root string) string {
 	marker, err := os.ReadFile(filepath.Join(root, installDir, "native"))
 	ensure(err == nil && string(marker) == "v1", "A native Dumbstack installation is required")
-	data, err := os.ReadFile(filepath.Join(root, "etc/mynode/host"))
+	data, err := os.ReadFile(filepath.Join(root, "etc/dumbstack/host"))
 	ensure(err == nil, "Cannot read the installed host configuration")
 	config := map[string]string{}
 	for _, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
@@ -62,7 +62,7 @@ func manage(root, action string, run serviceRunner) {
 	origin := installedOrigin(root)
 	if action == "status" {
 		fmt.Printf("Dumbstack · %s\nDashboard  %s\n", edition, origin)
-		for _, name := range []string{"mynode.service", "mynode-helper.socket", "mynode-helper.service", "mynode-quota.service", "mynode-guard.service"} {
+		for _, name := range []string{"dumbstack.service", "dumbstack-helper.socket", "dumbstack-helper.service", "dumbstack-quota.service", "dumbstack-guard.service"} {
 			fmt.Printf("  %-24s %s\n", name, run("systemctl", "show", "--property=ActiveState", "--value", name))
 		}
 		if edition == "tailscale" {
@@ -83,7 +83,7 @@ func manage(root, action string, run serviceRunner) {
 		run("systemctl", append([]string{"stop"}, appUnits...)...)
 		fmt.Println("Dumbstack stopped. Running VMs keep their network isolation and CPU limits.")
 	case "start", "restart":
-		run("systemctl", "start", "mynode-guard.service", "mynode-quota.service")
+		run("systemctl", "start", "dumbstack-guard.service", "dumbstack-quota.service")
 		run("systemctl", append([]string{action}, appUnits...)...)
 		if edition == "tailscale" && !active {
 			run("tailscale", "serve", "--bg", serveTarget)

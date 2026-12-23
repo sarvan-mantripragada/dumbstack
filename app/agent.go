@@ -367,7 +367,7 @@ func (a *agent) console(w http.ResponseWriter, r *http.Request, uid string) {
 	}
 	defer ws.CloseNow()
 	ws.SetReadLimit(8192)
-	cmd := exec.Command("incus", "--project", "mynode", "console", v.str("name"))
+	cmd := exec.Command("incus", "--project", "dumbstack", "console", v.str("name"))
 	term, err := pty.Start(cmd)
 	if err != nil {
 		return

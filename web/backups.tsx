@@ -293,7 +293,7 @@ export function Backups({
                     pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]{0,47}"
                   />
                   <small>
-                    Private folder under /var/lib/mynode-helper/backups/
+                    Private folder under /var/lib/dumbstack-helper/backups/
                   </small>
                 </label>
               )}

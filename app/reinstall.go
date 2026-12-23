@@ -15,11 +15,11 @@ func reinstall() {
 	ensure(syscall.Flock(int(marker.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) == nil, "Another reinstall is running")
 	origin := installedOrigin("/")
 	hardware()
-	system("systemctl", "is-active", "mynode-guard.service")
-	system("incus", "project", "show", "mynode")
-	system("incus", "storage", "show", "mynode")
-	system("incus", "network", "show", "mynode0")
-	for _, user := range []string{"mynode", "mynode-helper"} {
+	system("systemctl", "is-active", "dumbstack-guard.service")
+	system("incus", "project", "show", "dumbstack")
+	system("incus", "storage", "show", "dumbstack")
+	system("incus", "network", "show", "dumbstack0")
+	for _, user := range []string{"dumbstack", "dumbstack-helper"} {
 		system("id", "-u", user)
 	}
 	data, err := os.ReadFile("/proc/self/exe")
@@ -40,16 +40,16 @@ func restoreApp(root string, data []byte, run serviceRunner, wait func()) {
 		ensure(err == nil && info.Mode().IsRegular(), "Check "+name)
 		return true
 	}
-	for _, name := range []string{"/etc/mynode/admin", "/etc/mynode/uplink", "/etc/mynode-guard.nft", "/etc/systemd/system/mynode-guard.service"} {
+	for _, name := range []string{"/etc/dumbstack/admin", "/etc/dumbstack/uplink", "/etc/dumbstack-guard.nft", "/etc/systemd/system/dumbstack-guard.service"} {
 		ensure(exists(name), "Missing saved host file "+name)
 	}
 	access := edition
 	serveMissing := false
 	if edition == "lan" {
-		ensure(exists("/etc/mynode/lan.key") && exists("/etc/mynode/lan.crt"), "Missing saved LAN credentials")
+		ensure(exists("/etc/dumbstack/lan.key") && exists("/etc/dumbstack/lan.crt"), "Missing saved LAN credentials")
 	}
 	if edition == "tailscale" {
-		client, secret := exists("/etc/mynode/client"), exists("/etc/mynode/secret")
+		client, secret := exists("/etc/dumbstack/client"), exists("/etc/dumbstack/secret")
 		ensure(client == secret, "Incomplete guest enrollment credentials")
 		if !client {
 			access = "console"
@@ -61,7 +61,7 @@ func restoreApp(root string, data []byte, run serviceRunner, wait func()) {
 	needLink := os.IsNotExist(err)
 	ensure(needLink || err == nil && target == binary, "Check "+commandPath)
 	units := installationUnits(access)
-	delete(units, "mynode-guard.service")
+	delete(units, "dumbstack-guard.service")
 	missing := map[string]string{}
 	for name, content := range units {
 		file := "/etc/systemd/system/" + name
@@ -99,8 +99,8 @@ func restoreApp(root string, data []byte, run serviceRunner, wait func()) {
 			linked = true
 		}
 		run("systemctl", "daemon-reload")
-		run("systemctl", "enable", "mynode-helper.socket", "mynode-quota.service", "mynode-helper.service", "mynode.service")
-		run("systemctl", "restart", "mynode-helper.socket", "mynode-quota.service", "mynode-helper.service", "mynode.service")
+		run("systemctl", "enable", "dumbstack-helper.socket", "dumbstack-quota.service", "dumbstack-helper.service", "dumbstack.service")
+		run("systemctl", "restart", "dumbstack-helper.socket", "dumbstack-quota.service", "dumbstack-helper.service", "dumbstack.service")
 		wait()
 		for name := range units {
 			run("systemctl", "is-active", name)
@@ -133,7 +133,7 @@ func restoreApp(root string, data []byte, run serviceRunner, wait func()) {
 	}
 	run("systemctl", "daemon-reload")
 	if swapped && hadBinary && len(missing) == 0 {
-		run("systemctl", "restart", "mynode-helper.socket", "mynode-quota.service", "mynode-helper.service", "mynode.service")
+		run("systemctl", "restart", "dumbstack-helper.socket", "dumbstack-quota.service", "dumbstack-helper.service", "dumbstack.service")
 	}
 	panic(failure)
 }

@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-const installDir = "/opt/mynode-managed"
+const installDir = "/opt/dumbstack-managed"
 const binary = installDir + "/dumbstack"
 
 func nativeCommand(args []string) bool {
@@ -64,7 +64,7 @@ func nativeCommand(args []string) bool {
 			} else {
 				fmt.Println("Installation   No managed directory detected")
 			}
-			for _, unit := range []string{"mynode.service", "mynode-agent.service"} {
+			for _, unit := range []string{"dumbstack.service", "dumbstack-agent.service"} {
 				if _, err := commandOutput(4, "", "systemctl", "is-active", unit); err == nil {
 					fmt.Println(unit, "active")
 				}
@@ -215,16 +215,16 @@ func system(cmd string, args ...string) string {
 func bundled(name string) string { b, e := install.Files.ReadFile(name); must(e); return string(b) }
 func installationUnits(access string) map[string]string {
 	units := map[string]string{}
-	for _, file := range strings.Fields("systemd/mynode.service systemd/mynode-helper.service systemd/mynode-quota.service systemd/mynode-guard.service systemd/mynode-helper.socket") {
+	for _, file := range strings.Fields("systemd/dumbstack.service systemd/dumbstack-helper.service systemd/dumbstack-quota.service systemd/dumbstack-guard.service systemd/dumbstack-helper.socket") {
 		name := filepath.Base(file)
 		units[name] = bundled(file)
-		if access == "lan" && name == "mynode.service" {
-			units[name] = strings.Replace(units[name], "[Service]", "Requires=mynode-guard.service\nAfter=mynode-guard.service\n[Service]\nLoadCredential=lan.crt:/etc/mynode/lan.crt\nLoadCredential=lan.key:/etc/mynode/lan.key", 1)
+		if access == "lan" && name == "dumbstack.service" {
+			units[name] = strings.Replace(units[name], "[Service]", "Requires=dumbstack-guard.service\nAfter=dumbstack-guard.service\n[Service]\nLoadCredential=lan.crt:/etc/dumbstack/lan.crt\nLoadCredential=lan.key:/etc/dumbstack/lan.key", 1)
 		}
 		if access == "local" || access == "lan" {
 			units[name] = strings.ReplaceAll(units[name], " tailscaled.service", "")
 		}
-		if name == "mynode-helper.service" {
+		if name == "dumbstack-helper.service" {
 			units[name] = helperConfig(units[name], access)
 		}
 	}
@@ -234,10 +234,10 @@ func installationUnits(access string) map[string]string {
 func installFresh(access string) {
 	absent(commandPath)
 	hardware()
-	for _, p := range []string{installDir, "/etc/mynode", "/etc/mynode-guard.nft", "/var/lib/mynode", "/var/lib/mynode-helper", "/sys/class/net/mynode0", "/run/mynode-helper.sock"} {
+	for _, p := range []string{installDir, "/etc/dumbstack", "/etc/dumbstack-guard.nft", "/var/lib/dumbstack", "/var/lib/dumbstack-helper", "/sys/class/net/dumbstack0", "/run/dumbstack-helper.sock"} {
 		absent(p)
 	}
-	for _, user := range []string{"mynode", "mynode-helper"} {
+	for _, user := range []string{"dumbstack", "dumbstack-helper"} {
 		for _, kind := range []string{"passwd", "group"} {
 			_, e := commandOutput(5, "", "getent", kind, user)
 			ensure(e != nil, "Existing service account")
@@ -272,7 +272,7 @@ func installFresh(access string) {
 		}
 	}
 	ensure(regexp.MustCompile("^[a-zA-Z0-9_.-]{1,15}$").MatchString(uplink) && uplink != "tailscale0", "Review uplink")
-	nft := strings.ReplaceAll(bundled("mynode.nft"), "{{UPLINK}}", uplink)
+	nft := strings.ReplaceAll(bundled("dumbstack.nft"), "{{UPLINK}}", uplink)
 	if lan.IsValid() {
 		nft += lanGuard(lan, device)
 	}
@@ -283,7 +283,7 @@ func installFresh(access string) {
 		absent("/etc/systemd/system/" + name)
 		ensure(system("systemctl", "show", "-p", "LoadState", "--value", name) == "not-found", "Existing unit")
 	}
-	fmt.Println("This creates service accounts, /etc/mynode, /opt/mynode-managed, systemd units and the private network on", uplink)
+	fmt.Println("This creates service accounts, /etc/dumbstack, /opt/dumbstack-managed, systemd units and the private network on", uplink)
 	fmt.Println("Review guest isolation and firewall forwarding first. Existing services and firewall defaults will be preserved.")
 
 	pw := hidden("Set password for website login (8–128 characters)")
@@ -301,10 +301,10 @@ func installFresh(access string) {
 		var rows []row
 		must(json.Unmarshal([]byte(system("incus", kind, "list", "--format=json")), &rows))
 		for _, r := range rows {
-			ensure(r["name"] != "mynode" && r["name"] != "mynode0", "Existing Incus resources")
+			ensure(r["name"] != "dumbstack" && r["name"] != "dumbstack0", "Existing Incus resources")
 		}
 	}
-	must(os.Mkdir("/etc/mynode", 0700))
+	must(os.Mkdir("/etc/dumbstack", 0700))
 	must(os.Mkdir(installDir, 0755))
 	data, e := os.ReadFile("/proc/self/exe")
 	must(e)
@@ -313,36 +313,36 @@ func installFresh(access string) {
 	env := hostEnvironment(access, host, login)
 	if lan.IsValid() {
 		cert, key, pin := lanCertificate(lan.Addr())
-		newFile("/etc/mynode/lan.crt", cert, 0644)
-		newFile("/etc/mynode/lan.key", key, 0600)
+		newFile("/etc/dumbstack/lan.crt", cert, 0644)
+		newFile("/etc/dumbstack/lan.key", key, 0600)
 		fingerprint = pin
 		env = "DUMBSTACK_MODE=lan\nDUMBSTACK_LAN=" + lan.String() + "\nDUMBSTACK_HOST=lan\nORIGIN=https://" + addr + "\n"
 	}
-	for name, value := range map[string]string{"admin": fmt.Sprintf("%x:%x", salt, hash), "client": client, "secret": secret, "host": env, "uplink": "MYNODE_UPLINKS=" + uplink + "\n"} {
+	for name, value := range map[string]string{"admin": fmt.Sprintf("%x:%x", salt, hash), "client": client, "secret": secret, "host": env, "uplink": "DUMBSTACK_UPLINKS=" + uplink + "\n"} {
 		if value == "" {
 			continue
 		}
-		newFile("/etc/mynode/"+name, []byte(value), 0600)
+		newFile("/etc/dumbstack/"+name, []byte(value), 0600)
 	}
-	for _, user := range []string{"mynode", "mynode-helper"} {
+	for _, user := range []string{"dumbstack", "dumbstack-helper"} {
 		system("useradd", "--system", "--user-group", "--home-dir", "/var/lib/"+user, "--no-create-home", "--shell", "/usr/sbin/nologin", user)
 	}
-	newFile("/etc/mynode-guard.nft", []byte(nft), 0600)
+	newFile("/etc/dumbstack-guard.nft", []byte(nft), 0600)
 	for name, content := range units {
 		newFile("/etc/systemd/system/"+name, []byte(content), 0644)
 	}
 	system("systemctl", "daemon-reload")
-	system("systemctl", "enable", "--now", "mynode-guard.service")
-	system("incus", "project", "create", "mynode", "-c", "features.networks=false")
-	system("incus", "storage", "create", "mynode", "dir")
-	system("incus", "network", "create", "mynode0", "ipv4.address=172.31.255.1/24", "ipv4.nat=true", "ipv4.firewall=false", "ipv6.address=none")
-	for _, p := range []string{"mynode", "mynode-offline"} {
-		system("incus", "--project", "mynode", "profile", "create", p)
-		system("incus", "--project", "mynode", "profile", "device", "add", p, "root", "disk", "path=/", "pool=mynode")
+	system("systemctl", "enable", "--now", "dumbstack-guard.service")
+	system("incus", "project", "create", "dumbstack", "-c", "features.networks=false")
+	system("incus", "storage", "create", "dumbstack", "dir")
+	system("incus", "network", "create", "dumbstack0", "ipv4.address=172.31.255.1/24", "ipv4.nat=true", "ipv4.firewall=false", "ipv6.address=none")
+	for _, p := range []string{"dumbstack", "dumbstack-offline"} {
+		system("incus", "--project", "dumbstack", "profile", "create", p)
+		system("incus", "--project", "dumbstack", "profile", "device", "add", p, "root", "disk", "path=/", "pool=dumbstack")
 	}
-	system("incus", "--project", "mynode", "profile", "device", "add", "mynode", "eth0", "nic", "name=eth0", "network=mynode0")
+	system("incus", "--project", "dumbstack", "profile", "device", "add", "dumbstack", "eth0", "nic", "name=eth0", "network=dumbstack0")
 	newFile(installDir+"/native", []byte("v1"), 0600)
-	system("systemctl", "enable", "--now", "incus.service", "mynode-helper.socket", "mynode-quota.service", "mynode-helper.service", "mynode.service")
+	system("systemctl", "enable", "--now", "incus.service", "dumbstack-helper.socket", "dumbstack-quota.service", "dumbstack-helper.service", "dumbstack.service")
 	verifyServices()
 	linkCommand()
 	if lan.IsValid() {
@@ -361,7 +361,7 @@ func installFresh(access string) {
 }
 func verifyServices() {
 	time.Sleep(3 * time.Second)
-	for _, unit := range []string{"mynode.service", "mynode-helper.service", "mynode-quota.service"} {
+	for _, unit := range []string{"dumbstack.service", "dumbstack-helper.service", "dumbstack-quota.service"} {
 		system("systemctl", "is-active", unit)
 	}
 }
@@ -380,7 +380,7 @@ func updateNative(sum string) {
 	must(os.Link(binary, prev))
 	must(os.Rename(next, binary))
 	restart := func() {
-		system("systemctl", "restart", "mynode-quota.service", "mynode-helper.service", "mynode.service")
+		system("systemctl", "restart", "dumbstack-quota.service", "dumbstack-helper.service", "dumbstack.service")
 		verifyServices()
 	}
 	if guard(restart) != nil {

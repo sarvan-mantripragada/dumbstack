@@ -1,6 +1,6 @@
 conf=/etc/ssh/sshd_config
 test -f "$conf" && test ! -L "$conf"
-tmp=$(mktemp /etc/ssh/.mynode.XXXXXX)
+tmp=$(mktemp /etc/ssh/.dumbstack.XXXXXX)
 trap 'rm -f "$tmp"' EXIT
 cat > "$tmp"
 cat "$conf" >> "$tmp"

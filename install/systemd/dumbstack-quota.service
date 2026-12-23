@@ -2,11 +2,11 @@
 Description=dumbstack VM CPU quota reconciliation
 After=incus.service
 Wants=incus.service
-Before=mynode-helper.service
+Before=dumbstack-helper.service
 
 [Service]
-ExecStart=/opt/mynode-managed/dumbstack quota
-RuntimeDirectory=mynode-quota
+ExecStart=/opt/dumbstack-managed/dumbstack quota
+RuntimeDirectory=dumbstack-quota
 RuntimeDirectoryMode=0755
 Restart=always
 RestartSec=5

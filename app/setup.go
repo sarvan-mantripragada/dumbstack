@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 )
 
@@ -111,6 +112,24 @@ func chooseReinstall(in io.Reader, out io.Writer) bool {
 	return false
 }
 
+// Earlier releases used a different service and storage namespace.
+// Look for their native marker and guard without reading any credentials.
+func previousLayout(root string) bool {
+	dirs, err := filepath.Glob(filepath.Join(root, "opt", "*-managed", "native"))
+	must(err)
+	for _, marker := range dirs {
+		name := strings.TrimSuffix(filepath.Base(filepath.Dir(marker)), "-managed")
+		if name == "dumbstack" || name == "" {
+			continue
+		}
+		guardPath := filepath.Join(root, "etc", "systemd", "system", name+"-guard.service")
+		if _, err := os.Stat(guardPath); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
 func localSetup(access string) {
 	ensure(access == "lan" || access == "local" || access == "tailscale" || access == "console", "Unknown VM access selection")
 	ensure(access == edition || (edition == "tailscale" && access == "console"), "Use the matching Dumbstack installer for this mode")
@@ -133,8 +152,9 @@ func localSetup(access string) {
 		}
 		return
 	}
+	ensure(!previousLayout("/"), "Earlier installation detected. Keep using the previous release until the host is migrated.")
 	absent(installDir)
-	absent("/etc/mynode")
+	absent("/etc/dumbstack")
 	exe, err := os.Executable()
 	must(err)
 	if os.Geteuid() != 0 {
@@ -189,8 +209,8 @@ func localSetup(access string) {
 
 func helperConfig(unit, access string) string {
 	if access == "lan" || access == "console" || access == "local" {
-		unit = strings.ReplaceAll(unit, "LoadCredential=client:/etc/mynode/client\n", "")
-		unit = strings.ReplaceAll(unit, "LoadCredential=secret:/etc/mynode/secret\n", "")
+		unit = strings.ReplaceAll(unit, "LoadCredential=client:/etc/dumbstack/client\n", "")
+		unit = strings.ReplaceAll(unit, "LoadCredential=secret:/etc/dumbstack/secret\n", "")
 	}
 	return strings.Replace(unit, "[Service]", "[Service]\nEnvironment=DUMBSTACK_GUEST_ACCESS="+access, 1)
 }

@@ -44,3 +44,7 @@ All editions provide status, start, stop, restart and app-only uninstall. Tests 
 ## v0.4.1 · Reinstall
 
 Matching native installations and retained app-only removals offer reinstall or exit. Tests cover all editions, console-only access, modified units, preserved state and simulated startup failures. Live privileged reinstall remains pending.
+
+## v0.5.0 · Dumbstack service and storage names
+
+All editions use Dumbstack paths, service accounts, Incus resources, environment variables and guest markers. Tailscale guest enrollment uses `tag:dumbstack`. Hosts through v0.4.1 require migration before upgrading. Fresh privileged installation and migration testing remain pending.

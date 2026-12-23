@@ -61,7 +61,7 @@ func chooseLAN() (netip.Prefix, string) {
 
 func lanGuard(p netip.Prefix, device string) string {
 	return fmt.Sprintf(`
-table inet mynode_guard {
+table inet dumbstack_guard {
  chain portal_lan {
   type filter hook input priority -11; policy accept;
   ip daddr %s tcp dport 9443 iifname != "%s" counter drop

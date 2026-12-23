@@ -3,5 +3,5 @@ package install
 
 import "embed"
 
-//go:embed systemd/*.service systemd/*.socket mynode.nft guest/*.sh
+//go:embed systemd/*.service systemd/*.socket dumbstack.nft guest/*.sh
 var Files embed.FS

@@ -35,7 +35,7 @@ func fixture(t testing.TB, handler http.HandlerFunc) *portal {
 	if err = os.WriteFile(filepath.Join(d, "admin"), []byte(fmt.Sprintf("%x:%x", salt, digest)), 0600); err != nil {
 		t.Fatal(err)
 	}
-	for k, v := range map[string]string{"MYNODE_SOCKET": socket, "MYNODE_LAPTOP_IP": "", "ORIGIN": "https://portal.test", "ADMIN_LOGIN": "tester", "STATE_DIRECTORY": d, "CREDENTIALS_DIRECTORY": d} {
+	for k, v := range map[string]string{"DUMBSTACK_SOCKET": socket, "DUMBSTACK_LAPTOP_IP": "", "ORIGIN": "https://portal.test", "ADMIN_LOGIN": "tester", "STATE_DIRECTORY": d, "CREDENTIALS_DIRECTORY": d} {
 		t.Setenv(k, v)
 	}
 	p, err := configure()

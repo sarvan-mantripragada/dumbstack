@@ -50,7 +50,7 @@ func incusCommand(data string, args ...string) (string, error) {
 			timeout = 10
 		}
 	}
-	return commandOutput(timeout, data, "incus", append([]string{"--project", "mynode"}, args...)...)
+	return commandOutput(timeout, data, "incus", append([]string{"--project", "dumbstack"}, args...)...)
 }
 func (a *agent) input(data string, args ...string) string {
 	out, err := a.run(data, args...)
@@ -74,7 +74,7 @@ func (a *agent) lookup(name string) row {
 }
 func (a *agent) owned(v row, stopped bool) row {
 	r := a.lookup(v.str("name"))
-	ensure(uidRE.MatchString(v.str("uid")) && r["type"] == "virtual-machine" && r.object("config")["user.mynode"] == v["uid"], "Ownership mismatch")
+	ensure(uidRE.MatchString(v.str("uid")) && r["type"] == "virtual-machine" && r.object("config")["user.dumbstack"] == v["uid"], "Ownership mismatch")
 	ensure(!stopped || r["status"] == "Stopped", "Stop the VM first")
 	return r
 }
@@ -192,7 +192,7 @@ const baseline = "PasswordAuthentication no\nKbdInteractiveAuthentication no\nPe
 func cloudData(v row, pub string) string {
 	user := v.str("username")
 	alpine := strings.HasPrefix(v.str("image"), "Alpine ")
-	files := []row{{"path": "/run/mynode-cloud-init", "content": "configured\n"}, {"path": "/etc/ssh/sshd_config.d/00-mynode.conf", "content": baseline}}
+	files := []row{{"path": "/run/dumbstack-cloud-init", "content": "configured\n"}, {"path": "/etc/ssh/sshd_config.d/00-dumbstack.conf", "content": baseline}}
 	users := []row{}
 	if user != "root" {
 		entry := row{"name": user, "lock_passwd": true, "shell": "/bin/ash"}
@@ -229,7 +229,7 @@ func (a *agent) setupGuest(v row, pw string, clone bool, stage func(string)) {
 	} else {
 		guest("cloud-init", "status", "--wait")
 	}
-	ensure(guest("cat", "/run/mynode-cloud-init") == "configured", "Missing marker")
+	ensure(guest("cat", "/run/dumbstack-cloud-init") == "configured", "Missing marker")
 	if guestRemote() {
 		stage("Installing SSH and Tailscale")
 	} else {
@@ -380,7 +380,7 @@ func (a *agent) provision(v row, pw, pub, parent string, reinstall bool) {
 	if parent != "" {
 		stage("Resetting identity offline")
 		creating = true
-		a.inc("copy", parent, n, "--instance-only", "--profile", "mynode-offline", "-c", "boot.autostart=false", "-c", "user.mynode="+v.str("uid"))
+		a.inc("copy", parent, n, "--instance-only", "--profile", "dumbstack-offline", "-c", "boot.autostart=false", "-c", "user.dumbstack="+v.str("uid"))
 		a.owned(v, true)
 		a.inc("config", "device", "remove", n, "seed")
 		a.offline(v, false)
@@ -388,7 +388,7 @@ func (a *agent) provision(v row, pw, pub, parent string, reinstall bool) {
 		a.waitAgent(n)
 		a.guest(n, "", "sh", "-ec", script("reset"), "sh", n)
 		a.inc("stop", n)
-		a.inc("profile", "assign", n, "mynode")
+		a.inc("profile", "assign", n, "dumbstack")
 	} else if reinstall {
 		removeNode(v)
 		a.exec("UPDATE vm SET node='',ip='',dns='',online=0 WHERE uid=?", v["uid"])
@@ -396,9 +396,9 @@ func (a *agent) provision(v row, pw, pub, parent string, reinstall bool) {
 		a.input(seed, "config", "set", n, "cloud-init.user-data", "-")
 		a.exec("UPDATE vm SET image=? WHERE uid=?", v["image"], v["uid"])
 	} else {
-		config := map[string]string{"user.mynode": v.str("uid"), "limits.cpu": cpuConfig(v), "user.mynode.cpu": fmt.Sprint(v["cpu"]), "limits.memory": fmt.Sprint(v["ram"]) + "MiB", "boot.autostart": "false", "security.secureboot": "false", "cloud-init.user-data": seed}
+		config := map[string]string{"user.dumbstack": v.str("uid"), "limits.cpu": cpuConfig(v), "user.dumbstack.cpu": fmt.Sprint(v["cpu"]), "limits.memory": fmt.Sprint(v["ram"]) + "MiB", "boot.autostart": "false", "security.secureboot": "false", "cloud-init.user-data": seed}
 		creating = true
-		a.input(encode(row{"config": config}), "create", source, n, "--vm", "--profile", "mynode", "--device", "root,size="+fmt.Sprint(v["disk"])+"GiB")
+		a.input(encode(row{"config": config}), "create", source, n, "--vm", "--profile", "dumbstack", "--device", "root,size="+fmt.Sprint(v["disk"])+"GiB")
 	}
 	a.owned(v, true)
 	if !reinstall {

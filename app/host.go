@@ -39,13 +39,13 @@ func incusRead(path string, out any) {
 }
 func instances() []row {
 	var rows []row
-	incusRead("instances?project=mynode&recursion=2", &rows)
+	incusRead("instances?project=dumbstack&recursion=2", &rows)
 	return rows
 }
 func checkHost() {
 	ensure(os.Geteuid() != 0, "Run as the VM helper user")
 	hardware()
-	db, e := sql.Open("sqlite3", "file:/var/lib/mynode-helper/cloud.db?mode=ro&_query_only=1&_busy_timeout=3000")
+	db, e := sql.Open("sqlite3", "file:/var/lib/dumbstack-helper/cloud.db?mode=ro&_query_only=1&_busy_timeout=3000")
 	must(e)
 	defer db.Close()
 	a := &agent{db: db}
@@ -74,28 +74,28 @@ func spiceAvailable() bool {
 }
 func agentPreflight() {
 	hardware()
-	ensure(os.Getenv("ISOLATION_REVIEWED") == "yes" && os.Getenv("VM_TAG") == "tag:mynode", "Missing review")
+	ensure(os.Getenv("ISOLATION_REVIEWED") == "yes" && os.Getenv("VM_TAG") == "tag:dumbstack", "Missing review")
 	if guestRemote() {
 		credential("client")
 		credential("secret")
 	}
-	_, err := os.ReadFile("/etc/mynode/admin")
+	_, err := os.ReadFile("/etc/dumbstack/admin")
 	ensure(err != nil, "Unexpected privileges")
 	out, e := incusCommand("", "config", "get", "core.https_address")
 	must(e)
 	ensure(out == "", "Incus network listener")
-	for _, name := range []string{"mynode", "mynode-offline"} {
+	for _, name := range []string{"dumbstack", "dumbstack-offline"} {
 		var p row
-		incusRead("profiles/"+name+"?project=mynode", &p)
+		incusRead("profiles/"+name+"?project=dumbstack", &p)
 		d := p.object("devices")
 		r := d.object("root")
 		nic := d.object("eth0")
-		ensure(r["pool"] == "mynode" && r["path"] == "/" && r["type"] == "disk" && ((name == "mynode-offline" && len(d) == 1) || (name == "mynode" && len(d) == 2 && nic["type"] == "nic" && nic["network"] == "mynode0")), "Unexpected profile")
+		ensure(r["pool"] == "dumbstack" && r["path"] == "/" && r["type"] == "disk" && ((name == "dumbstack-offline" && len(d) == 1) || (name == "dumbstack" && len(d) == 2 && nic["type"] == "nic" && nic["network"] == "dumbstack0")), "Unexpected profile")
 	}
 }
 func (a *agent) checkOwnership(rows []row) {
 	for _, r := range rows {
-		v := a.one(r.object("config").str("user.mynode"))
+		v := a.one(r.object("config").str("user.dumbstack"))
 		ensure(v["stage"] != "Failed" && r["name"] == v["name"] && r["type"] == "virtual-machine", "Unmanaged instance")
 	}
 }
@@ -137,7 +137,7 @@ func hostCounters() row {
 		total += number(s)
 	}
 	r := row{"total": total, "idle": number(f[4]) + number(f[5]), "time": time.Now().Unix()}
-	uplinks := os.Getenv("MYNODE_UPLINKS")
+	uplinks := os.Getenv("DUMBSTACK_UPLINKS")
 	for _, nic := range strings.Fields(strings.ReplaceAll(uplinks, ",", " ")) {
 		for _, k := range []string{"rx", "tx"} {
 			if data, e := os.ReadFile("/sys/class/net/" + nic + "/statistics/" + k + "_bytes"); e == nil {
@@ -164,7 +164,7 @@ func (a *agent) sample(old, cur row) {
 	}
 }
 func (a *agent) observe(item row) {
-	id := item.object("config").str("user.mynode")
+	id := item.object("config").str("user.dumbstack")
 	v := a.one(id)
 	ensure(item["name"] == v["name"] && item["type"] == "virtual-machine", "Mismatch")
 	a.mu.Lock()
@@ -242,13 +242,13 @@ func (a *agent) monitor() {
 	}
 }
 
-const marker = "/run/mynode-quota/ready"
+const marker = "/run/dumbstack-quota/ready"
 
 func quotaReady() bool {
 	s, e := os.Lstat(marker)
 	return e == nil && s.Mode().IsRegular() && s.Sys().(*syscall.Stat_t).Uid == 0 && time.Since(s.ModTime()) < 12*time.Second
 }
-func scopeName(pid int, id string) string { return fmt.Sprintf("mynode-%s-%d.scope", id, pid) }
+func scopeName(pid int, id string) string { return fmt.Sprintf("dumbstack-%s-%d.scope", id, pid) }
 func limited(pid int, id string, cpu float64) bool {
 	group := "/system.slice/" + scopeName(pid, id)
 	if readText(fmt.Sprintf("/proc/%d/cgroup", pid)) != "0::"+group {
@@ -260,7 +260,7 @@ func limited(pid int, id string, cpu float64) bool {
 func scope(pid int, id string, cpu float64) {
 	group := readText(fmt.Sprintf("/proc/%d/cgroup", pid))
 	if group != "0::/system.slice/"+scopeName(pid, id) {
-		ensure(group == "0::/system.slice/incus.service" || group == "0::/system.slice/mynode-quota.service", "Unexpected process")
+		ensure(group == "0::/system.slice/incus.service" || group == "0::/system.slice/dumbstack-quota.service", "Unexpected process")
 		_, e := commandOutput(5, "", "/usr/bin/busctl", "--system", "call", "org.freedesktop.systemd1", "/org/freedesktop/systemd1", "org.freedesktop.systemd1.Manager", "StartTransientUnit", "ssa(sv)a(sa(sv))", scopeName(pid, id), "fail", "3", "Slice", "s", "system.slice", "CPUQuotaPerSecUSec", "t", strconv.Itoa(int(cpu*1e6)), "PIDs", "au", "1", strconv.Itoa(pid), "0")
 		must(e)
 	}
@@ -274,13 +274,13 @@ func scope(pid int, id string, cpu float64) {
 }
 func enforce(r row) {
 	cfg := r.object("config")
-	cpu := cfg.num("user.mynode.cpu")
-	id, n := cfg.str("user.mynode"), r.str("name")
+	cpu := cfg.num("user.dumbstack.cpu")
+	id, n := cfg.str("user.dumbstack"), r.str("name")
 	if r["type"] != "virtual-machine" || r["status"] != "Running" || math.Mod(cpu, 1) != .5 {
 		return
 	}
 	ensure(cpu <= 64 && uidRE.MatchString(id) && keyName.MatchString(n) && cfg["limits.cpu"] == cpuConfig(row{"cpu": cpu}), "Invalid quota")
-	path := "/run/incus/mynode_" + n + "/qemu.pid"
+	path := "/run/incus/dumbstack_" + n + "/qemu.pid"
 	pid, e := strconv.Atoi(readText(path))
 	must(e)
 	proc := fmt.Sprintf("/proc/%d/", pid)
@@ -297,7 +297,7 @@ func enforce(r row) {
 	scope(pid, id, cpu)
 }
 func runQuota() {
-	ensure(os.Geteuid() == 0 && os.Getenv("RUNTIME_DIRECTORY") == "/run/mynode-quota", "System service required")
+	ensure(os.Geteuid() == 0 && os.Getenv("RUNTIME_DIRECTORY") == "/run/dumbstack-quota", "System service required")
 	func() {
 		cmd := exec.Command("/usr/bin/sleep", "15")
 		must(cmd.Start())

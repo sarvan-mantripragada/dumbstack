@@ -22,7 +22,7 @@ func uninstallApp(root string, run func(string, ...string) string) {
 	path := func(name string) string { return filepath.Join(root, name) }
 	units := []string{}
 	unitDir := path("/etc/systemd/system")
-	for _, name := range []string{"mynode.service", "mynode-helper.socket", "mynode-helper.service", "mynode-quota.service"} {
+	for _, name := range []string{"dumbstack.service", "dumbstack-helper.socket", "dumbstack-helper.service", "dumbstack-quota.service"} {
 		file := filepath.Join(unitDir, name)
 		info, err := os.Lstat(file)
 		if os.IsNotExist(err) {
@@ -31,8 +31,8 @@ func uninstallApp(root string, run func(string, ...string) string) {
 		ensure(err == nil && info.Mode().IsRegular(), "Check "+file)
 		data, err := os.ReadFile(file)
 		expected := "ExecStart=" + binary + " "
-		if name == "mynode-helper.socket" {
-			expected = "ListenStream=/run/mynode-helper.sock\n"
+		if name == "dumbstack-helper.socket" {
+			expected = "ListenStream=/run/dumbstack-helper.sock\n"
 		}
 		ensure(err == nil && strings.Contains(string(data), "\n"+expected), "Unrecognized unit "+name)
 		units = append(units, name)

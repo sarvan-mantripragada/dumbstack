@@ -1,6 +1,6 @@
 # server only. No global flush, no changes to unrelated interfaces.
-create table inet mynode_guard
-table inet mynode_guard {
+create table inet dumbstack_guard
+table inet dumbstack_guard {
     set blocked4 {
         type ipv4_addr
         flags interval
@@ -17,22 +17,22 @@ table inet mynode_guard {
     }
     chain host_input {
         type filter hook input priority -10; policy accept;
-        iifname "mynode0" jump guest_input
+        iifname "dumbstack0" jump guest_input
     }
     chain transit {
         type filter hook forward priority -10; policy accept;
-        iifname "mynode0" ct status dnat counter drop
-        iifname "mynode0" ip daddr @blocked4 counter drop
-        iifname "mynode0" oifname "{{UPLINK}}" ip saddr 172.31.255.0/24 ct state { new, established, related } return
-        iifname "mynode0" counter drop
-        oifname "mynode0" iifname "{{UPLINK}}" ip daddr 172.31.255.0/24 ct state { established, related } return
-        oifname "mynode0" counter drop
+        iifname "dumbstack0" ct status dnat counter drop
+        iifname "dumbstack0" ip daddr @blocked4 counter drop
+        iifname "dumbstack0" oifname "{{UPLINK}}" ip saddr 172.31.255.0/24 ct state { new, established, related } return
+        iifname "dumbstack0" counter drop
+        oifname "dumbstack0" iifname "{{UPLINK}}" ip daddr 172.31.255.0/24 ct state { established, related } return
+        oifname "dumbstack0" counter drop
     }
 }
-create table bridge mynode_ports
-table bridge mynode_ports {
+create table bridge dumbstack_ports
+table bridge dumbstack_ports {
     chain isolation {
         type filter hook forward priority -10; policy accept;
-        meta ibrname "mynode0" counter drop
+        meta ibrname "dumbstack0" counter drop
     }
 }

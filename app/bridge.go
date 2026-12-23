@@ -48,13 +48,13 @@ func newBackend(base string, t *http.Transport) *backend {
 	return &backend{active: make(chan struct{}, 8), base: base, client: &http.Client{Transport: t, CheckRedirect: func(*http.Request, []*http.Request) error { return errors.New("unexpected redirect") }}}
 }
 func backends(dir string) (map[string]*backend, error) {
-	socket := os.Getenv("MYNODE_SOCKET")
+	socket := os.Getenv("DUMBSTACK_SOCKET")
 	if !filepath.IsAbs(socket) {
 		return nil, errors.New("missing helper socket")
 	}
 	dial := net.Dialer{Timeout: 3 * time.Second}
 	hosts := map[string]*backend{"server": newBackend("http://local", &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) { return dial.DialContext(ctx, "unix", socket) }})}
-	if ip := os.Getenv("MYNODE_LAPTOP_IP"); ip != "" {
+	if ip := os.Getenv("DUMBSTACK_LAPTOP_IP"); ip != "" {
 		addr, err := netip.ParseAddr(ip)
 		if err != nil || !netip.MustParsePrefix("100.64.0.0/10").Contains(addr) {
 			return nil, errors.New("invalid laptop address")
