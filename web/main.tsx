@@ -435,7 +435,7 @@ function App() {
       {brand}
       <nav>
         {pages.map((p, i) => {
-          if (location.hostname === "localhost" && p === "SSH Keys") return null;
+          if (state?.guest_tailscale === false && p === "SSH Keys") return null;
           const I = icons[i];
           return (
             <button

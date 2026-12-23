@@ -40,7 +40,7 @@ func nativeCommand(args []string) bool {
 			meshCommand(args[1:])
 			return
 		}
-		ensure(len(args) == 1 || len(args) == 2 && (mode == "setup-host" || mode == "dependencies" && args[1] == "--apply" || mode == "install" && (args[1] == "--plan" || args[1] == "--local") || mode == "update"), "Invalid arguments")
+		ensure(len(args) == 1 || len(args) == 2 && (mode == "setup-host" || mode == "dependencies" && args[1] == "--apply" || mode == "install" && (args[1] == "--lan" || args[1] == "--remote" || args[1] == "--plan" || args[1] == "--local") || mode == "update"), "Invalid arguments")
 		switch mode {
 		case "doctor":
 			if _, err := os.Stat("/dev/kvm"); err == nil {
@@ -70,6 +70,14 @@ func nativeCommand(args []string) bool {
 		case "quota":
 			runQuota()
 		case "install", "dependencies":
+			if mode == "install" && len(args) == 2 && args[1] == "--lan" {
+				localSetup("lan")
+				return
+			}
+			if mode == "install" && len(args) == 2 && args[1] == "--remote" {
+				localSetup("tailscale")
+				return
+			}
 			if mode == "install" && len(args) == 2 && args[1] == "--local" {
 				localSetup("local")
 				return
@@ -78,7 +86,7 @@ func nativeCommand(args []string) bool {
 				wizard()
 				return
 			}
-			fmt.Println("Single host · Linux amd64 · local only\nPrivate Incus project and pool mynode · bridge mynode0 172.31.255.0/24 · scoped nftables isolation\nLocal portal on http://localhost:8788 · password protected · no VM creation")
+			fmt.Println("Single host · Linux amd64 · Local, Private LAN or Remote\nPrivate Incus project and pool mynode · bridge mynode0 172.31.255.0/24 · scoped nftables isolation\nLocal http://localhost:8788 · LAN HTTPS 9443 · Remote Tailscale Serve · no VM creation")
 			packages := dependencyPlan()
 			if len(packages) == 0 {
 				fmt.Println("No missing packages detected")
@@ -203,7 +211,13 @@ func installFresh(access string) {
 		}
 	}
 	host, login, addr := "", "", localAddr
-	if access != "local" {
+	var lan netip.Prefix
+	var device string
+	if access == "lan" {
+		lan, device = chooseLAN()
+		addr = lanAddress(lan)
+		fmt.Println("  Allow HTTPS from", lan.Masked(), "via", device, "only. Existing firewall restrictions stay in effect.")
+	} else if access != "local" {
 		addr = "127.0.0.1:8787"
 		host, login = portalIdentity()
 		var serve row
@@ -226,6 +240,9 @@ func installFresh(access string) {
 	}
 	ensure(regexp.MustCompile("^[a-zA-Z0-9_.-]{1,15}$").MatchString(uplink) && uplink != "tailscale0", "Review uplink")
 	nft := strings.ReplaceAll(bundled("deploy/mynode.nft"), "{{UPLINK}}", uplink)
+	if lan.IsValid() {
+		nft += lanGuard(lan, device)
+	}
 	_, e = commandOutput(10, nft, "nft", "--check", "-f", "-")
 	ensure(e == nil, "Cannot apply private bridge guard")
 	units := map[string]string{}
@@ -234,7 +251,10 @@ func installFresh(access string) {
 		absent("/etc/systemd/system/" + name)
 		ensure(system("systemctl", "show", "-p", "LoadState", "--value", name) == "not-found", "Existing unit")
 		units[name] = bundled(file)
-		if access == "local" {
+		if lan.IsValid() && name == "mynode.service" {
+			units[name] = strings.Replace(units[name], "[Service]", "Requires=mynode-guard.service\nAfter=mynode-guard.service\n[Service]\nLoadCredential=lan.crt:/etc/mynode/lan.crt\nLoadCredential=lan.key:/etc/mynode/lan.key", 1)
+		}
+		if access == "local" || lan.IsValid() {
 			units[name] = strings.ReplaceAll(units[name], " tailscaled.service", "")
 		}
 		if name == "mynode-helper.service" {
@@ -267,7 +287,15 @@ func installFresh(access string) {
 	data, e := os.ReadFile("/proc/self/exe")
 	must(e)
 	newFile(binary, data, 0755)
-	for name, value := range map[string]string{"admin": fmt.Sprintf("%x:%x", salt, hash), "client": client, "secret": secret, "host": hostEnvironment(access, host, login), "uplink": "MYNODE_UPLINKS=" + uplink + "\n"} {
+	env := hostEnvironment(access, host, login)
+	if lan.IsValid() {
+		cert, key, pin := lanCertificate(lan.Addr())
+		newFile("/etc/mynode/lan.crt", cert, 0644)
+		newFile("/etc/mynode/lan.key", key, 0600)
+		fmt.Println("Verify the self-signed certificate before login. SHA-256", pin)
+		env = "DUMBSTACK_MODE=lan\nDUMBSTACK_LAN=" + lan.String() + "\nDUMBSTACK_HOST=lan\nORIGIN=https://" + addr + "\n"
+	}
+	for name, value := range map[string]string{"admin": fmt.Sprintf("%x:%x", salt, hash), "client": client, "secret": secret, "host": env, "uplink": "MYNODE_UPLINKS=" + uplink + "\n"} {
 		if value == "" {
 			continue
 		}
@@ -293,6 +321,10 @@ func installFresh(access string) {
 	newFile(installDir+"/native", []byte("v1"), 0600)
 	system("systemctl", "enable", "--now", "incus.service", "mynode-helper.socket", "mynode-quota.service", "mynode-helper.service", "mynode.service")
 	verifyServices()
+	if lan.IsValid() {
+		fmt.Println("Open https://" + addr)
+		return
+	}
 	if access == "local" {
 		fmt.Println("Open " + localOrigin)
 		return

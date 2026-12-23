@@ -15,9 +15,17 @@ chmod +x dumbstack
 ./dumbstack
 ```
 
-Choose **1 · Local only** or run `./dumbstack install --local` on a fresh Linux x86-64 laptop. Set an administrator password when prompted. Open [localhost:8788](http://localhost:8788) on that computer and use the browser console for VM access. No Tailscale or Headscale account is needed. Installation creates zero VMs.
+Choose the deployment mode in the terminal. The installer creates no VMs.
 
-Review the [host changes](docs/NATIVE.md) before approving installation. The local dashboard uses loopback HTTP. Keep port 8788 out of reverse proxies and tunnels. Guest downloads need outbound connectivity. Existing installations are preserved and require separate migration. Run `./dumbstack doctor` for a read-only check.
+| Mode | Dashboard | VM access |
+| --- | --- | --- |
+| 1 · Local only | http://localhost:8788 on this laptop | Browser console |
+| 2 · Private LAN | HTTPS on the selected server IPv4 address, port 9443 | Browser console on the same subnet |
+| 3 · Remote | Private HTTPS through Tailscale Serve | Browser console, optionally private SSH through Tailscale |
+
+For modes 2 and 3, run setup directly on the server or select an existing SSH alias from your Linux laptop. Use a fresh x86-64 Ubuntu or Arch host with KVM. Review [requirements and host changes](docs/NATIVE.md) before approving installation. Existing managed installs require separate migration.
+
+LAN uses a self-signed certificate. Compare its SHA-256 fingerprint with the installer output on each client before entering a password. Remote requires an existing signed-in personal Tailscale device with MagicDNS and HTTPS. No public dashboard or port forwarding is needed.
 
 ## What you can do
 

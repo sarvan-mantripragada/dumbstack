@@ -18,6 +18,7 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -33,6 +34,7 @@ var web embed.FS
 type portal struct {
 	db                 *sql.DB
 	origin, admin      string
+	lan                netip.Prefix
 	salt, digest       []byte
 	hosts              map[string]*backend
 	mu                 sync.Mutex
@@ -49,7 +51,7 @@ func command(args []string, out io.Writer) (serve bool, code int) {
 	if len(args) == 1 {
 		switch args[0] {
 		case "help", "--help", "-h":
-			io.WriteString(out, "dumbstack mesh --help    Private device pairing.\ndumbstack serve    Start the portal with its systemd configuration and VM helper.\ndumbstack install [--local | --plan]    Configure a fresh single host.\ndumbstack dependencies [--apply]    Review or install missing packages.\ndumbstack doctor    Inspect local installation and KVM without changes.\ndumbstack check-host    Read-only helper compatibility check.\ndumbstack agent | quota    Managed services.\ndumbstack update SHA256    Replace a native installation.\n")
+			io.WriteString(out, "dumbstack mesh --help    Private device pairing.\ndumbstack serve    Start the portal with its systemd configuration and VM helper.\ndumbstack install [--local | --lan | --remote | --plan]    Configure a fresh single host.\ndumbstack dependencies [--apply]    Review or install missing packages.\ndumbstack doctor    Inspect local installation and KVM without changes.\ndumbstack check-host    Read-only helper compatibility check.\ndumbstack agent | quota    Managed services.\ndumbstack update SHA256    Replace a native installation.\n")
 			return false, 0
 		}
 	}
@@ -79,6 +81,9 @@ func main() {
 	}
 	defer p.db.Close()
 	srv := http.Server{Addr: p.address(), Handler: p, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32768, ErrorLog: log.New(io.Discard, "", 0)}
+	if p.lan.IsValid() {
+		log.Fatal(serveLAN(&srv, p.lan))
+	}
 	log.Fatal(srv.ListenAndServe())
 }
 func configure() (*portal, error) {
@@ -87,7 +92,11 @@ func configure() (*portal, error) {
 	credentials := os.Getenv("CREDENTIALS_DIRECTORY")
 	u, err := url.Parse(p.origin)
 	local := os.Getenv("DUMBSTACK_MODE") == "local"
-	valid := local && p.origin == localOrigin && p.admin == "" && os.Getenv("MYNODE_LAPTOP_IP") == "" || !local && err == nil && u.Scheme == "https" && u.Host != "" && p.origin == "https://"+u.Host && p.admin != ""
+	valid := local && p.origin == localOrigin && p.admin == "" && os.Getenv("MYNODE_LAPTOP_IP") == "" || os.Getenv("DUMBSTACK_MODE") == "" && err == nil && u.Scheme == "https" && u.Host != "" && p.origin == "https://"+u.Host && p.admin != ""
+	if os.Getenv("DUMBSTACK_MODE") == "lan" {
+		p.lan, err = netip.ParsePrefix(os.Getenv("DUMBSTACK_LAN"))
+		valid = err == nil && validLAN(p.lan) && p.origin == "https://"+lanAddress(p.lan) && p.admin == "" && os.Getenv("MYNODE_LAPTOP_IP") == ""
+	}
 	if !valid || !filepath.IsAbs(dir) || !filepath.IsAbs(credentials) {
 		return nil, errors.New("configuration")
 	}

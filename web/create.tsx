@@ -357,7 +357,7 @@ export function Create({
             <Tabs.List className="seg access-tabs" aria-label="VM access">
               <Tabs.Trigger value="root">Root</Tabs.Trigger>
               <Tabs.Trigger value="guest">Guest</Tabs.Trigger>
-              {location.hostname !== "localhost" && <Tabs.Trigger value="ssh">SSH key</Tabs.Trigger>}
+              {state.guest_tailscale !== false && <Tabs.Trigger value="ssh">SSH key</Tabs.Trigger>}
             </Tabs.List>
             <Tabs.Content value="root">
               <input

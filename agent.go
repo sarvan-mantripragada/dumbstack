@@ -242,7 +242,7 @@ func (a *agent) request(path string, body row) string {
 		mode := v.str("access")
 		ensure(root && mode == "root" || !root && (mode == "guest" || mode == ""), "Check login mode")
 		pw := v.str("password")
-		ensure(os.Getenv("DUMBSTACK_GUEST_ACCESS") != "local" || pw != "", "Set a console password")
+		ensure(guestRemote() || pw != "", "Set a console password")
 		key := v.str("key")
 		pub := body.str("public")
 		ensure(pw == "" || validPassword(pw), "Check password")

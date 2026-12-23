@@ -13,7 +13,7 @@ func guestRemote() bool {
 	switch os.Getenv("DUMBSTACK_GUEST_ACCESS") {
 	case "", "tailscale":
 		return true
-	case "console", "local":
+	case "console", "lan", "local":
 		return false
 	default:
 		panic(refusal("Unknown VM access setting"))
@@ -57,16 +57,20 @@ var stageDir = regexp.MustCompile("^/tmp/dumbstack[.][A-Za-z0-9]{10}$")
 func wizard() {
 	ensure(term.IsTerminal(0), "Start setup in an interactive terminal")
 	fmt.Println("\n  Dumbstack  /  Setup     ·     q to cancel")
-	if choose("  Setup mode", "Local only  ·  This computer", "Tailscale   ·  Private remote access") == "1" {
+	mode := choose("  Setup mode", "Local only  ·  This computer", "Private LAN ·  Server on your subnet", "Remote      ·  Private access over Tailscale")
+	if mode == "1" {
 		localSetup("local")
 		return
 	}
 	target := choose("  Host  ·  Where will VMs run?", "This computer", "Remote server over SSH")
-	access := "console"
-	if choose("  VM access  ·  How will you connect?", "Private SSH over Tailscale + console", "Console only") == "1" {
-		access = "tailscale"
+	access := "lan"
+	if mode == "3" {
+		access = "console"
+		if choose("  VM access  ·  How will you connect?", "Private SSH over Tailscale + console", "Console only") == "1" {
+			access = "tailscale"
+		}
+		fmt.Println("\n  Portal  ·  Private via host Tailscale in both modes. No VMs created.")
 	}
-	fmt.Println("\n  Portal  ·  Private via host Tailscale in both modes. No VMs created.")
 	if target == "1" {
 		localSetup(access)
 		return
@@ -92,7 +96,7 @@ func wizard() {
 	interactive("ssh", "-t", alias, file+" setup-host "+access)
 }
 func localSetup(access string) {
-	ensure(access == "local" || access == "tailscale" || access == "console", "Unknown VM access selection")
+	ensure(access == "lan" || access == "local" || access == "tailscale" || access == "console", "Unknown VM access selection")
 	if _, err := os.Lstat(installDir); err == nil {
 		panic(refusal("Existing Dumbstack or MyNode installation detected. Files preserved. Run ./dumbstack doctor to check the installation."))
 	}
@@ -100,7 +104,9 @@ func localSetup(access string) {
 	absent("/etc/mynode")
 	exe, err := os.Executable()
 	must(err)
-	if access == "local" {
+	if access == "lan" {
+		fmt.Println("\n  Private LAN  ·  HTTPS on port 9443, browser console only")
+	} else if access == "local" {
 		fmt.Println("\n  Local only   ·  " + localOrigin + "\n  VM access    ·  Browser console")
 		_, err := os.Stat("/dev/kvm")
 		ensure(err == nil, "KVM unavailable. Check hardware virtualization before setup.")
@@ -121,7 +127,9 @@ func localSetup(access string) {
 	}
 	ensure(len(dependencyPlan()) == 0, "Missing host dependencies")
 	if os.Geteuid() != 0 {
-		if access == "local" {
+		if access == "lan" {
+			fmt.Printf("\n  Configure Incus, guest isolation, system services and subnet HTTPS.\n  sudo %q setup-host lan\n", exe)
+		} else if access == "local" {
 			fmt.Printf("\n  Configure Incus, private bridge, firewall guard and services.\n  sudo %q setup-host local\n", exe)
 		} else {
 			fmt.Printf("\n  Host setup  ·  Incus, private bridge, firewall guard and services\n  Portal      ·  Tailscale Serve\n  VM access   ·  %[2]s\n\n  sudo %[1]q setup-host %[2]s\n", exe, access)
@@ -135,7 +143,7 @@ func localSetup(access string) {
 }
 
 func helperConfig(unit, access string) string {
-	if access == "console" || access == "local" {
+	if access == "lan" || access == "console" || access == "local" {
 		unit = strings.ReplaceAll(unit, "LoadCredential=client:/etc/mynode/client\n", "")
 		unit = strings.ReplaceAll(unit, "LoadCredential=secret:/etc/mynode/secret\n", "")
 	}
