@@ -29,7 +29,7 @@ func nativeCommand(args []string) bool {
 	if os.Geteuid() == 0 {
 		must(os.Setenv("PATH", "/usr/sbin:/usr/bin:/sbin:/bin"))
 	}
-	if mode != "uninstall" && mode != "doctor" && mode != "mesh" && mode != "setup-host" && mode != "check-host" && mode != "install" && mode != "dependencies" && mode != "update" && mode != "agent" && mode != "quota" {
+	if mode != "start" && mode != "stop" && mode != "restart" && mode != "status" && mode != "uninstall" && mode != "doctor" && mode != "mesh" && mode != "setup-host" && mode != "check-host" && mode != "install" && mode != "dependencies" && mode != "update" && mode != "agent" && mode != "quota" {
 		return false
 	}
 	failure := guard(func() {
@@ -45,9 +45,9 @@ func nativeCommand(args []string) bool {
 		}
 		ensure(len(args) == 1 || len(args) == 2 && (mode == "setup-host" || mode == "dependencies" && args[1] == "--apply" || mode == "install" && (args[1] == "--lan" || args[1] == "--remote" || args[1] == "--console" || args[1] == "--plan" || args[1] == "--local") || mode == "update"), "Invalid arguments")
 		switch mode {
-		case "uninstall":
-			ensure(os.Geteuid() == 0, "Run sudo dumbstack uninstall")
-			uninstallLocal("/", system)
+		case "status", "start", "stop", "restart", "uninstall":
+			ensure(os.Geteuid() == 0, "Run sudo dumbstack "+mode)
+			manage("/", mode, system)
 		case "doctor":
 			if _, err := os.Stat("/dev/kvm"); err == nil {
 				fmt.Println("KVM            Detected")
@@ -107,7 +107,7 @@ func nativeCommand(args []string) bool {
 			}
 			if mode == "dependencies" && len(args) == 2 && len(packages) > 0 {
 				requireRoot()
-				confirmSetup("PACKAGES")
+
 				cmd := exec.Command(packages[0], packages[1:]...)
 				cmd.Stdin = os.Stdin
 				cmd.Stdout = os.Stdout
@@ -177,12 +177,6 @@ func requireRoot() {
 	ensure(os.Geteuid() == 0 && term.IsTerminal(0), "Use an interactive root terminal after reviewing the plan")
 	must(os.Setenv("PATH", "/usr/sbin:/usr/bin:/sbin:/bin"))
 }
-func confirmSetup(word string) {
-	if edition != "local" {
-		confirm(word)
-	}
-}
-
 func confirm(word string) {
 	fmt.Printf("\n  Type %s to continue  › ", word)
 	var answer string
@@ -217,9 +211,7 @@ func system(cmd string, args ...string) string {
 }
 func bundled(name string) string { b, e := install.Files.ReadFile(name); must(e); return string(b) }
 func installFresh(access string) {
-	if access == "local" {
-		absent(localCommand)
-	}
+	absent(commandPath)
 	hardware()
 	for _, p := range []string{installDir, "/etc/mynode", "/etc/mynode-guard.nft", "/var/lib/mynode", "/var/lib/mynode-helper", "/sys/class/net/mynode0", "/run/mynode-helper.sock"} {
 		absent(p)
@@ -283,12 +275,8 @@ func installFresh(access string) {
 	}
 	fmt.Println("This creates service accounts, /etc/mynode, /opt/mynode-managed, systemd units and the private network on", uplink)
 	fmt.Println("Review guest isolation and firewall forwarding first. Existing services and firewall defaults will be preserved.")
-	confirmSetup("INSTALL")
-	label := "Administrator password (8+ characters)"
-	if access == "local" {
-		label = "Set password for website login (8–128 characters)"
-	}
-	pw := hidden(label)
+
+	pw := hidden("Set password for website login (8–128 characters)")
 	ensure(validPassword(pw) && pw == hidden("Repeat password"), "Invalid password or mismatch")
 	salt, _ := hex.DecodeString(nonce())
 	hash, e := pbkdf2.Key(sha256.New, pw, salt, 600000, 32)
@@ -346,13 +334,13 @@ func installFresh(access string) {
 	newFile(installDir+"/native", []byte("v1"), 0600)
 	system("systemctl", "enable", "--now", "incus.service", "mynode-helper.socket", "mynode-quota.service", "mynode-helper.service", "mynode.service")
 	verifyServices()
+	linkCommand()
 	if lan.IsValid() {
 		heading("Server ready")
 		fmt.Println("  Dashboard    https://" + addr + "\n  SHA-256      " + fingerprint)
 		return
 	}
 	if access == "local" {
-		linkLocalCommand()
 		heading("Dashboard ready")
 		fmt.Println("  " + localOrigin)
 		return
@@ -369,6 +357,10 @@ func verifyServices() {
 }
 func updateNative(sum string) {
 	ensure(readText(installDir+"/native") == "v1" && digestFile("/proc/self/exe") == sum, "Expected a native install and matching release checksum")
+	installedOrigin("/")
+	if target, err := os.Readlink(commandPath); err != nil || target != binary {
+		absent(commandPath)
+	}
 	confirm("UPDATE")
 	next := binary + "." + nonce()
 	data, e := os.ReadFile("/proc/self/exe")
@@ -386,5 +378,6 @@ func updateNative(sum string) {
 		restart()
 		panic(refusal("Restored previous binary"))
 	}
+	linkCommand()
 	fmt.Println("Update complete. Previous binary retained at", prev)
 }

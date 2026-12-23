@@ -57,6 +57,8 @@ On the fresh host, check the binary against a separately trusted release digest.
 
 ## Shared host changes
 
+All editions use the [same host commands](../README.md#manage-dumbstack). Review the installation plan before launching setup. Setup proceeds after system authorization and credential entry.
+
 The installer creates mynode and mynode-helper users, root-owned credentials under /etc/mynode, units under /etc/systemd/system and an executable under /opt/mynode-managed. Local and Remote use loopback. Private LAN uses the selected LAN address. The agent uses a local socket and has privileged Incus access. The quota service requires root. Installation creates an Incus project and directory pool, private NAT bridge 172.31.255.0/24 and scoped nftables rules. It creates zero VMs. Review existing firewall forwarding, DHCP and DNS rules before approving. Existing firewall defaults remain in force. Unsupported topologies may block guest connectivity. The installation is not transactional. After a partial failure inspect completed steps before retrying. The installer has yet to be exercised on a fresh host.
 
 On an existing **native-only** installation, during a maintenance window with idle queues, the separately approved `sudo ./MATCHING_INSTALLER update TRUSTED_SHA256` command verifies the supplied digest, replaces the binary, restarts the three application services and attempts binary rollback on failed service checks. It does not migrate unit files or roll back databases. Back up state first.

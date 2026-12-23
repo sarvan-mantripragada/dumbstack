@@ -36,3 +36,7 @@ Local setup skips typed setup confirmations and asks for a website password. Fro
 ## v0.3.2 · Local application removal
 
 Fresh Local installs create the command link. Removal preserves the Incus guard, VMs and application data. Temporary filesystem tests passed with simulated systemd commands. Live privileged removal and reinstalling over retained data remain unverified.
+
+## v0.4.0 · Host management
+
+All editions provide status, start, stop, restart and app-only uninstall. Tests cover each edition using simulated service commands and temporary files. Live systemd and Tailscale Serve changes still need fresh-host validation.
