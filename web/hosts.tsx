@@ -7,6 +7,7 @@ export const hostName = laptop ? "Laptop" : single || "server";
 export const hostQuery = laptop ? "?host=laptop" : "?host=server";
 
 export function Hosts({ busy = false }: { busy?: boolean }) {
+  if (single === "local") return <div className="hosts"><Laptop size={17} />This computer</div>;
   if (single) return <div className="hosts"><Server size={17} />{single}</div>;
   const route = location.hash.split("/")[0];
   const destination =

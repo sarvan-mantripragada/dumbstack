@@ -15,9 +15,9 @@ chmod +x dumbstack
 ./dumbstack
 ```
 
-The wizard asks where VMs should run and whether each guest needs its own private Tailscale connection. For a remote host, use an existing SSH alias. The plan checks packages on the machine running it. The wizard checks the selected target before installation.
+Choose **1 · Local only** or run `./dumbstack install --local` on a fresh Linux x86-64 laptop. Set an administrator password when prompted. Open [localhost:8788](http://localhost:8788) on that computer and use the browser console for VM access. No Tailscale or Headscale account is needed. Installation creates zero VMs.
 
-Use a fresh, disposable host for the preview. Review the [host requirements and installation changes](docs/NATIVE.md) first. Installation sets up services, a private bridge, firewall rules and Tailscale Serve. It creates no VMs. Existing managed installations need a separate migration.
+Review the [host changes](docs/NATIVE.md) before approving installation. The local dashboard uses loopback HTTP. Keep port 8788 out of reverse proxies and tunnels. Guest downloads need outbound connectivity. Existing installations are preserved and require separate migration. Run `./dumbstack doctor` for a read-only check.
 
 ## What you can do
 
@@ -26,7 +26,7 @@ Use a fresh, disposable host for the preview. Review the [host requirements and 
 - Manage SSH keys, snapshots, scheduled backups and restores.
 - Pair a laptop over the LAN using three words, a fingerprint check and administrator approval.
 
-The standard portal uses the host’s existing Tailscale login. The optional [Headscale pairing preview](docs/PAIRING.md) requires a reachable Headscale server and uses a separate device identity. Run `./dumbstack mesh --help` for commands.
+The optional Tailscale mode uses the host’s existing Tailscale login. The optional [Headscale pairing preview](docs/PAIRING.md) requires a reachable Headscale server and uses a separate device identity. Run `./dumbstack mesh --help` for commands.
 
 ## Build from source
 

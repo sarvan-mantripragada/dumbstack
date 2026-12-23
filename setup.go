@@ -13,7 +13,7 @@ func guestRemote() bool {
 	switch os.Getenv("DUMBSTACK_GUEST_ACCESS") {
 	case "", "tailscale":
 		return true
-	case "console":
+	case "console", "local":
 		return false
 	default:
 		panic(refusal("Unknown VM access setting"))
@@ -43,7 +43,12 @@ func interactive(program string, args ...string) {
 	cmd.Stdin = os.Stdin
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
-	ensure(cmd.Run() == nil, "Setup stopped")
+	if err := cmd.Run(); err != nil {
+		if exit, ok := err.(*exec.ExitError); ok && exit.ExitCode() > 0 {
+			os.Exit(exit.ExitCode())
+		}
+		panic(refusal("Could not run " + program + ". Check that it is installed and accessible."))
+	}
 }
 
 var sshAlias = regexp.MustCompile("^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$")
@@ -51,13 +56,17 @@ var stageDir = regexp.MustCompile("^/tmp/dumbstack[.][A-Za-z0-9]{10}$")
 
 func wizard() {
 	ensure(term.IsTerminal(0), "Start setup in an interactive terminal")
-	fmt.Println("\n  dumbstack   /   Setup                           q · Cancel")
-	target := choose("1 / 2    Where will your VMs run?", "On this laptop", "On a server I control from this laptop")
+	fmt.Println("\n  Dumbstack  /  Setup     ·     q to cancel")
+	if choose("  Setup mode", "Local only  ·  This computer", "Tailscale   ·  Private remote access") == "1" {
+		localSetup("local")
+		return
+	}
+	target := choose("  Host  ·  Where will VMs run?", "This computer", "Remote server over SSH")
 	access := "console"
-	if choose("2 / 2    Reach individual VMs remotely?", "Yes · Install Tailscale in each VM for private access", "No · Use the portal console, without guest Tailscale") == "1" {
+	if choose("  VM access  ·  How will you connect?", "Private SSH over Tailscale + console", "Console only") == "1" {
 		access = "tailscale"
 	}
-	fmt.Println("\nThe portal uses the host’s existing Tailscale login. No public ports or VMs will be created.")
+	fmt.Println("\n  Portal  ·  Private via host Tailscale in both modes. No VMs created.")
 	if target == "1" {
 		localSetup(access)
 		return
@@ -83,16 +92,27 @@ func wizard() {
 	interactive("ssh", "-t", alias, file+" setup-host "+access)
 }
 func localSetup(access string) {
-	ensure(access == "tailscale" || access == "console", "Unknown VM access selection")
+	ensure(access == "local" || access == "tailscale" || access == "console", "Unknown VM access selection")
+	if _, err := os.Lstat(installDir); err == nil {
+		panic(refusal("Existing Dumbstack or MyNode installation detected. Files preserved. Run ./dumbstack doctor to check the installation."))
+	}
 	absent(installDir)
 	absent("/etc/mynode")
 	exe, err := os.Executable()
 	must(err)
-	fmt.Println("VM access ·", access)
+	if access == "local" {
+		fmt.Println("\n  Local only   ·  " + localOrigin + "\n  VM access    ·  Browser console")
+		_, err := os.Stat("/dev/kvm")
+		ensure(err == nil, "KVM unavailable. Check hardware virtualization before setup.")
+	} else if os.Geteuid() != 0 || len(dependencyPlan()) > 0 {
+		fmt.Println("\n  Checking host Tailscale…")
+		portalIdentity()
+		fmt.Println("  ✓ Connected · Portal hostname and owner verified")
+	}
 	if plan := dependencyPlan(); len(plan) > 0 {
-		fmt.Println("Missing packages ·", strings.Join(plan, " "))
+		fmt.Println("\n  Packages  · ", strings.Join(plan, " "))
 		if os.Geteuid() != 0 {
-			fmt.Printf("Package installation requires administrator access. Run sudo %q dependencies --apply\n", exe)
+			fmt.Printf("  Install missing dependencies\n  sudo %q dependencies --apply\n", exe)
 			confirm("CONTINUE")
 			interactive("sudo", exe, "dependencies", "--apply")
 		} else {
@@ -101,7 +121,11 @@ func localSetup(access string) {
 	}
 	ensure(len(dependencyPlan()) == 0, "Missing host dependencies")
 	if os.Geteuid() != 0 {
-		fmt.Printf("Configure Incus, private bridge, firewall guard, services and Tailscale Serve on this host with sudo %q setup-host %s\n", exe, access)
+		if access == "local" {
+			fmt.Printf("\n  Configure Incus, private bridge, firewall guard and services.\n  sudo %q setup-host local\n", exe)
+		} else {
+			fmt.Printf("\n  Host setup  ·  Incus, private bridge, firewall guard and services\n  Portal      ·  Tailscale Serve\n  VM access   ·  %[2]s\n\n  sudo %[1]q setup-host %[2]s\n", exe, access)
+		}
 		confirm("CONTINUE")
 		interactive("sudo", exe, "setup-host", access)
 		return
@@ -111,7 +135,7 @@ func localSetup(access string) {
 }
 
 func helperConfig(unit, access string) string {
-	if access == "console" {
+	if access == "console" || access == "local" {
 		unit = strings.ReplaceAll(unit, "LoadCredential=client:/etc/mynode/client\n", "")
 		unit = strings.ReplaceAll(unit, "LoadCredential=secret:/etc/mynode/secret\n", "")
 	}

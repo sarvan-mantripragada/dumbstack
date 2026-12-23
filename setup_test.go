@@ -6,7 +6,7 @@ import (
 )
 
 func TestSetupAccess(t *testing.T) {
-	for _, mode := range []string{"console", "tailscale"} {
+	for _, mode := range []string{"console", "local", "tailscale"} {
 		t.Setenv("DUMBSTACK_GUEST_ACCESS", mode)
 		unit := helperConfig(bundled("native/mynode-helper.service"), mode)
 		if strings.Contains(unit, "LoadCredential=") != (mode == "tailscale") || !strings.Contains(unit, "DUMBSTACK_GUEST_ACCESS="+mode) {

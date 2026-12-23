@@ -105,7 +105,7 @@ export function SettingsPage({
       <Setting
         icon={ShieldCheck}
         title="Account & security"
-        hint="Signed in as Administrator via Tailscale."
+        hint={location.hostname === "localhost" ? "Local administrator" : "Signed in as Administrator via Tailscale."}
       >
         <div className="between">
           Session duration<b>8 hours</b>
@@ -120,8 +120,8 @@ export function SettingsPage({
       </Setting>
       <Setting
         icon={Network}
-        title="Tailscale"
-        hint="Private HTTPS access to this portal."
+        title={location.hostname === "localhost" ? "Local dashboard" : "Tailscale"}
+        hint={location.hostname === "localhost" ? "This computer only" : "Private HTTPS access to this portal."}
       >
         <div className="portal-address">
           <div>
@@ -134,7 +134,7 @@ export function SettingsPage({
               <Copy />
             </button>
           </div>
-          <Button asChild variant="outline">
+          {location.hostname !== "localhost" && <Button asChild variant="outline">
             <a
               href="https://console.tailscale.com/admin/machines"
               target="_blank"
@@ -143,7 +143,7 @@ export function SettingsPage({
               <ExternalLink />
               Manage devices
             </a>
-          </Button>
+          </Button>}
         </div>
       </Setting>
     </div>

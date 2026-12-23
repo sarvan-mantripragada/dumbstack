@@ -13,3 +13,9 @@
 - Real LAN discovery and remote access behind different NAT configurations.
 - Full guest lifecycle, backup recovery and SSH forwarding on disposable VMs.
 - Migration of existing installations with live workloads.
+
+### Local-only preview 2
+
+- Local administrator sessions on localhost:8788, local VM console, no mesh dependencies. The separate Tailscale path checks the exact host identity before installing packages.
+- Go tests, browser suite and Chromium login/logout against the packaged loopback portal passed. No live host installation, firewall validation or VM boot performed. Fresh-host acceptance testing remains pending.
+- Existing managed paths are protected. The read-only doctor command reports KVM and installation markers. No automatic migration.

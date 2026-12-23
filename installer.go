@@ -32,7 +32,7 @@ func nativeCommand(args []string) bool {
 	if os.Geteuid() == 0 {
 		must(os.Setenv("PATH", "/usr/sbin:/usr/bin:/sbin:/bin"))
 	}
-	if mode != "mesh" && mode != "setup-host" && mode != "check-host" && mode != "install" && mode != "dependencies" && mode != "update" && mode != "agent" && mode != "quota" {
+	if mode != "doctor" && mode != "mesh" && mode != "setup-host" && mode != "check-host" && mode != "install" && mode != "dependencies" && mode != "update" && mode != "agent" && mode != "quota" {
 		return false
 	}
 	failure := guard(func() {
@@ -40,8 +40,26 @@ func nativeCommand(args []string) bool {
 			meshCommand(args[1:])
 			return
 		}
-		ensure(len(args) == 1 || len(args) == 2 && (mode == "setup-host" || mode == "dependencies" && args[1] == "--apply" || mode == "install" && args[1] == "--plan" || mode == "update"), "Invalid arguments")
+		ensure(len(args) == 1 || len(args) == 2 && (mode == "setup-host" || mode == "dependencies" && args[1] == "--apply" || mode == "install" && (args[1] == "--plan" || args[1] == "--local") || mode == "update"), "Invalid arguments")
 		switch mode {
+		case "doctor":
+			if _, err := os.Stat("/dev/kvm"); err == nil {
+				fmt.Println("KVM            Detected")
+			} else {
+				fmt.Println("KVM            Unavailable")
+			}
+			if _, err := os.Lstat(installDir + "/native"); err == nil {
+				fmt.Println("Installation   Native installation detected. Do not run fresh setup.")
+			} else if _, err := os.Lstat(installDir); err == nil {
+				fmt.Println("Installation   Legacy or incomplete installation. Migration required. Keep existing files.")
+			} else {
+				fmt.Println("Installation   No managed directory detected")
+			}
+			for _, unit := range []string{"mynode.service", "mynode-agent.service"} {
+				if _, err := commandOutput(4, "", "systemctl", "is-active", unit); err == nil {
+					fmt.Println(unit, "active")
+				}
+			}
 		case "setup-host":
 			ensure(len(args) == 2, "Missing setup choice")
 			localSetup(args[1])
@@ -52,11 +70,15 @@ func nativeCommand(args []string) bool {
 		case "quota":
 			runQuota()
 		case "install", "dependencies":
+			if mode == "install" && len(args) == 2 && args[1] == "--local" {
+				localSetup("local")
+				return
+			}
 			if mode == "install" && len(args) == 1 {
 				wizard()
 				return
 			}
-			fmt.Println("Single host · Linux amd64 · authenticated Tailscale with unused Serve configuration\nPrivate Incus project and pool mynode · bridge mynode0 172.31.255.0/24 · scoped nftables isolation\nLocal portal on 127.0.0.1:8787 · HTTPS through Tailscale Serve · no VM creation")
+			fmt.Println("Single host · Linux amd64 · local only\nPrivate Incus project and pool mynode · bridge mynode0 172.31.255.0/24 · scoped nftables isolation\nLocal portal on http://localhost:8788 · password protected · no VM creation")
 			packages := dependencyPlan()
 			if len(packages) == 0 {
 				fmt.Println("No missing packages detected")
@@ -95,7 +117,7 @@ func dependencyPlan() []string {
 	var cmd, pkgs []string
 	if _, err := exec.LookPath("pacman"); err == nil {
 		cmd = strings.Fields("pacman -S --needed")
-		pkgs = strings.Fields("incus dnsmasq qemu-desktop edk2-ovmf nftables cdrtools iproute2 tailscale")
+		pkgs = strings.Fields("incus dnsmasq qemu-desktop edk2-ovmf nftables cdrtools iproute2")
 	} else if _, err := exec.LookPath("apt-get"); err == nil {
 		cmd = strings.Fields("apt-get install --no-install-recommends --no-upgrade --no-remove")
 		pkgs = strings.Fields("incus incus-client dnsmasq-base qemu-system-x86 qemu-utils ovmf nftables genisoimage iproute2")
@@ -180,18 +202,15 @@ func installFresh(access string) {
 			ensure(e != nil, "Existing service account")
 		}
 	}
-	if _, err := exec.LookPath("tailscale"); err != nil {
-		panic(refusal("Sign in to Tailscale first"))
+	host, login, addr := "", "", localAddr
+	if access != "local" {
+		addr = "127.0.0.1:8787"
+		host, login = portalIdentity()
+		var serve row
+		must(json.Unmarshal([]byte(system("tailscale", "serve", "status", "--json")), &serve))
+		ensure(len(serve) == 0, "Serve configuration already exists")
 	}
-	var status, serve row
-	must(json.Unmarshal([]byte(system("tailscale", "status", "--json")), &status))
-	self := status.object("Self")
-	host := strings.TrimSuffix(self.str("DNSName"), ".")
-	login := status.object("User").object(fmt.Sprintf("%.0f", self.num("UserID"))).str("LoginName")
-	ensure(status["BackendState"] == "Running" && regexp.MustCompile("^[a-z0-9-]+[.][a-z0-9.-]+[.]ts[.]net$").MatchString(host) && regexp.MustCompile("^[a-zA-Z0-9_+@.-]+$").MatchString(login), "Use a signed-in personal Tailscale device with MagicDNS")
-	must(json.Unmarshal([]byte(system("tailscale", "serve", "status", "--json")), &serve))
-	ensure(len(serve) == 0, "Serve configuration already exists")
-	l, e := net.Listen("tcp4", "127.0.0.1:8787")
+	l, e := net.Listen("tcp4", addr)
 	ensure(e == nil, "Port occupied")
 	l.Close()
 	var routes []row
@@ -215,6 +234,9 @@ func installFresh(access string) {
 		absent("/etc/systemd/system/" + name)
 		ensure(system("systemctl", "show", "-p", "LoadState", "--value", name) == "not-found", "Existing unit")
 		units[name] = bundled(file)
+		if access == "local" {
+			units[name] = strings.ReplaceAll(units[name], " tailscaled.service", "")
+		}
 		if name == "mynode-helper.service" {
 			units[name] = helperConfig(units[name], access)
 		}
@@ -222,7 +244,7 @@ func installFresh(access string) {
 	fmt.Println("This creates service accounts, /etc/mynode, /opt/mynode-managed, systemd units and the private network on", uplink)
 	fmt.Println("Review guest isolation and firewall forwarding first. Existing services and firewall defaults will be preserved.")
 	confirm("INSTALL")
-	pw := hidden("Administrator password")
+	pw := hidden("Administrator password (8+ characters)")
 	ensure(validPassword(pw) && pw == hidden("Repeat password"), "Invalid password or mismatch")
 	salt, _ := hex.DecodeString(nonce())
 	hash, e := pbkdf2.Key(sha256.New, pw, salt, 600000, 32)
@@ -245,7 +267,7 @@ func installFresh(access string) {
 	data, e := os.ReadFile("/proc/self/exe")
 	must(e)
 	newFile(binary, data, 0755)
-	for name, value := range map[string]string{"admin": fmt.Sprintf("%x:%x", salt, hash), "client": client, "secret": secret, "host": "ADMIN_LOGIN=" + login + "\nORIGIN=https://" + host + "\nDUMBSTACK_HOST=" + strings.Split(host, ".")[0] + "\n", "uplink": "MYNODE_UPLINKS=" + uplink + "\n"} {
+	for name, value := range map[string]string{"admin": fmt.Sprintf("%x:%x", salt, hash), "client": client, "secret": secret, "host": hostEnvironment(access, host, login), "uplink": "MYNODE_UPLINKS=" + uplink + "\n"} {
 		if value == "" {
 			continue
 		}
@@ -271,6 +293,10 @@ func installFresh(access string) {
 	newFile(installDir+"/native", []byte("v1"), 0600)
 	system("systemctl", "enable", "--now", "incus.service", "mynode-helper.socket", "mynode-quota.service", "mynode-helper.service", "mynode.service")
 	verifyServices()
+	if access == "local" {
+		fmt.Println("Open " + localOrigin)
+		return
+	}
 	system("tailscale", "serve", "--bg", "http://127.0.0.1:8787")
 	fmt.Println("Open https://" + host)
 }

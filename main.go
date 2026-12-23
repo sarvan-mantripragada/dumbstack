@@ -49,7 +49,7 @@ func command(args []string, out io.Writer) (serve bool, code int) {
 	if len(args) == 1 {
 		switch args[0] {
 		case "help", "--help", "-h":
-			io.WriteString(out, "dumbstack mesh --help    Private device pairing.\ndumbstack serve    Start the portal with its systemd configuration and VM helper.\ndumbstack install [--plan]    Configure a fresh single host.\ndumbstack dependencies [--apply]    Review or install missing packages.\ndumbstack check-host    Read-only helper compatibility check.\ndumbstack agent | quota    Managed services.\ndumbstack update SHA256    Replace a native installation.\n")
+			io.WriteString(out, "dumbstack mesh --help    Private device pairing.\ndumbstack serve    Start the portal with its systemd configuration and VM helper.\ndumbstack install [--local | --plan]    Configure a fresh single host.\ndumbstack dependencies [--apply]    Review or install missing packages.\ndumbstack doctor    Inspect local installation and KVM without changes.\ndumbstack check-host    Read-only helper compatibility check.\ndumbstack agent | quota    Managed services.\ndumbstack update SHA256    Replace a native installation.\n")
 			return false, 0
 		}
 	}
@@ -78,7 +78,7 @@ func main() {
 		log.Fatal("Cannot initialize portal. Check service configuration, credentials and state directory.")
 	}
 	defer p.db.Close()
-	srv := http.Server{Addr: "127.0.0.1:8787", Handler: p, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32768, ErrorLog: log.New(io.Discard, "", 0)}
+	srv := http.Server{Addr: p.address(), Handler: p, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32768, ErrorLog: log.New(io.Discard, "", 0)}
 	log.Fatal(srv.ListenAndServe())
 }
 func configure() (*portal, error) {
@@ -86,7 +86,9 @@ func configure() (*portal, error) {
 	dir := os.Getenv("STATE_DIRECTORY")
 	credentials := os.Getenv("CREDENTIALS_DIRECTORY")
 	u, err := url.Parse(p.origin)
-	if err != nil || u.Scheme != "https" || u.Host == "" || p.origin != "https://"+u.Host || p.admin == "" || !filepath.IsAbs(dir) || !filepath.IsAbs(credentials) {
+	local := os.Getenv("DUMBSTACK_MODE") == "local"
+	valid := local && p.origin == localOrigin && p.admin == "" && os.Getenv("MYNODE_LAPTOP_IP") == "" || !local && err == nil && u.Scheme == "https" && u.Host != "" && p.origin == "https://"+u.Host && p.admin != ""
+	if !valid || !filepath.IsAbs(dir) || !filepath.IsAbs(credentials) {
 		return nil, errors.New("configuration")
 	}
 	hash, err := os.ReadFile(filepath.Join(credentials, "admin"))
@@ -231,7 +233,7 @@ func (p *portal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
 	console := strings.HasPrefix(path, "/console/")
 	watch := path == "/api/watch"
-	if "https://"+r.Host != p.origin || len(r.Header.Values("Tailscale-User-Login")) != 1 || r.Header.Get("Tailscale-User-Login") != p.admin || ((r.Method != "GET" || console || watch) && (len(r.Header.Values("Origin")) != 1 || r.Header.Get("Origin") != p.origin)) {
+	if !p.trustedRequest(r) || ((r.Method != "GET" || console || watch) && (len(r.Header.Values("Origin")) != 1 || r.Header.Get("Origin") != p.origin)) {
 		reject(w, 403, "Access denied")
 		return
 	}
