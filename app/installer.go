@@ -3,7 +3,7 @@ package main
 import (
 	"crypto/pbkdf2"
 	"crypto/sha256"
-	"embed"
+	"dumbstack/install"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -17,9 +17,6 @@ import (
 	"strings"
 	"time"
 )
-
-//go:embed native/*.service deploy/mynode-helper.socket deploy/mynode-guard.service deploy/mynode.nft
-var bundle embed.FS
 
 const installDir = "/opt/mynode-managed"
 const binary = installDir + "/dumbstack"
@@ -198,7 +195,7 @@ func system(cmd string, args ...string) string {
 	ensure(e == nil, "Failed step "+cmd+" "+strings.Join(args, " "))
 	return s
 }
-func bundled(name string) string { b, e := bundle.ReadFile(name); must(e); return string(b) }
+func bundled(name string) string { b, e := install.Files.ReadFile(name); must(e); return string(b) }
 func installFresh(access string) {
 	hardware()
 	for _, p := range []string{installDir, "/etc/mynode", "/etc/mynode-guard.nft", "/var/lib/mynode", "/var/lib/mynode-helper", "/sys/class/net/mynode0", "/run/mynode-helper.sock"} {
@@ -239,14 +236,14 @@ func installFresh(access string) {
 		}
 	}
 	ensure(regexp.MustCompile("^[a-zA-Z0-9_.-]{1,15}$").MatchString(uplink) && uplink != "tailscale0", "Review uplink")
-	nft := strings.ReplaceAll(bundled("deploy/mynode.nft"), "{{UPLINK}}", uplink)
+	nft := strings.ReplaceAll(bundled("mynode.nft"), "{{UPLINK}}", uplink)
 	if lan.IsValid() {
 		nft += lanGuard(lan, device)
 	}
 	_, e = commandOutput(10, nft, "nft", "--check", "-f", "-")
 	ensure(e == nil, "Cannot apply private bridge guard")
 	units := map[string]string{}
-	for _, file := range strings.Fields("native/mynode.service native/mynode-helper.service native/mynode-quota.service deploy/mynode-guard.service deploy/mynode-helper.socket") {
+	for _, file := range strings.Fields("systemd/mynode.service systemd/mynode-helper.service systemd/mynode-quota.service systemd/mynode-guard.service systemd/mynode-helper.socket") {
 		name := filepath.Base(file)
 		absent("/etc/systemd/system/" + name)
 		ensure(system("systemctl", "show", "-p", "LoadState", "--value", name) == "not-found", "Existing unit")

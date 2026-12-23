@@ -8,11 +8,11 @@ Run from the repository root with Go matching go.mod, GCC, Node and npm installe
 
 ```sh
 (cd web && npm ci)
-bash deploy/build-go.sh
-go test -race -timeout 120s .
-go vet .
+bash build.sh
+go test -race -timeout 120s ./...
+go vet ./...
 (cd web && npm test)
-sha256sum -c dist/dumbstack.sha256
+(cd dist && sha256sum -c dumbstack.sha256)
 dist/dumbstack install --plan
 ```
 

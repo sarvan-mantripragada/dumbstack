@@ -111,7 +111,7 @@ func TestOwnershipAndCleanup(t *testing.T) {
 }
 func TestNoPythonRuntime(t *testing.T) {
 	for _, unit := range []string{"mynode", "mynode-helper", "mynode-quota"} {
-		s := bundled("native/" + unit + ".service")
+		s := bundled("systemd/" + unit + ".service")
 		if strings.Contains(s, "python") || !strings.Contains(s, "ExecStart="+binary+" ") {
 			t.Fatal(unit)
 		}

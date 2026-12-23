@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"embed"
+	"dumbstack/install"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -21,11 +21,8 @@ import (
 	"time"
 )
 
-//go:embed guest/*.sh
-var scripts embed.FS
-
 func script(name string) string {
-	b, e := scripts.ReadFile("guest/" + name + ".sh")
+	b, e := install.Files.ReadFile("guest/" + name + ".sh")
 	must(e)
 	return string(b)
 }

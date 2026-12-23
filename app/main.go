@@ -8,7 +8,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"database/sql"
-	"embed"
+	"dumbstack/web"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -27,9 +27,6 @@ import (
 	"sync"
 	"time"
 )
-
-//go:embed web/dist/index.html web/dist/assets
-var web embed.FS
 
 type portal struct {
 	db                 *sql.DB
@@ -117,7 +114,7 @@ func configure() (*portal, error) {
 	if err != nil {
 		return nil, err
 	}
-	files, _ := fs.Sub(web, "web/dist")
+	files, _ := fs.Sub(web.Files, "dist")
 	p.static = http.FileServerFS(files)
 	file := url.URL{Scheme: "file", Path: filepath.Join(dir, "cloud.db")}
 	p.db, err = sql.Open("sqlite3", file.String()+"?_busy_timeout=5000")
@@ -251,7 +248,7 @@ func (p *portal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			h.Set("Cache-Control", "private, max-age=3600")
 		}
 		if host := os.Getenv("DUMBSTACK_HOST"); path == "/" && regexp.MustCompile("^[a-z0-9-]{1,63}$").MatchString(host) {
-			page, e := web.ReadFile("web/dist/index.html")
+			page, e := web.Files.ReadFile("dist/index.html")
 			if e != nil {
 				http.Error(w, "Unavailable", 503)
 				return
