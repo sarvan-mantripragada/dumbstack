@@ -6,6 +6,7 @@ if [[ $(go env GOOS) != linux || $(go env GOARCH) != amd64 ]]; then
   echo "Use a Linux amd64 build host" >&2
   exit 1
 fi
+bash check-branding.sh
 (cd web && npm run build)
 go mod verify
 go test -trimpath -tags netgo,osusergo,sqlite_omit_load_extension -timeout 90s ./...
@@ -15,4 +16,5 @@ for edition in local lan tailscale; do
     -ldflags "-s -w -linkmode external -extldflags=-static -X main.edition=$edition" \
     -o "dist/dumbstack-$edition" ./app
 done
+bash check-branding.sh dist/dumbstack-{local,lan,tailscale}
 (cd dist && sha256sum dumbstack-{local,lan,tailscale} > SHA256SUMS)
