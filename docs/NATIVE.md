@@ -1,10 +1,31 @@
-# Dumbstack setup
+# Setup by mode
 
-The Linux x86-64 executable embeds the React frontend, Go portal, host worker, SQLite driver, quota reconciler, installer and systemd templates. The application services have no Python interpreter or virtual environment dependency. Guests still use distribution cloud-init and shell scripts. Keep distribution dependencies installed.
+Use a Linux x86-64 host running Ubuntu or Arch with systemd, hardware virtualization, KVM and a working internet connection. Check that `172.31.255.0/24` is unused. Review [host changes](../INSTALL.md) before setup.
 
-## Local development on Linux
+Run the [installer](../README.md#install) on the VM host. Set a website password of 8–128 characters and open the printed URL. For LAN and Tailscale, **Server** installs the app. **Client** only displays connection instructions.
 
-Run from the repository root with Go matching go.mod, GCC, Node and npm installed.
+## Local only
+
+Open `http://localhost:8788` on the host. The dashboard binds to IPv4 loopback and checks the hostname. Use a trusted computer because other local software can reach loopback. Access guests through the browser console. Keep dashboard and guest ports private.
+
+## Private LAN
+
+1. Reserve a private IPv4 address on a physical interface with a /16 to /30 prefix. Setup fixes the address and subnet. If several addresses qualify, specify one using the verified LAN binary on the server with `sudo ./dumbstack-lan setup-host lan PRIVATE_IP` after installing dependencies.
+2. Allow TCP 9443 only from that subnet on the selected interface. Keep port forwarding and reverse proxies disabled. LAN clients use the browser console for guests.
+3. Compare the full SHA-256 certificate fingerprint with the server terminal before signing in. **Stop if it differs.** The self-signed certificate expires after one year. Renewal and address changes are manual.
+
+## Tailscale
+
+Sign in on the server with a personal Tailscale account. Enable MagicDNS and HTTPS. Setup requires an unused Serve configuration and no Funnel routes.
+
+- **Dashboard and guest access:** Review grants for `tag:dumbstack`. Scope an OAuth client to that tag with **Auth Keys Write** and **Devices Core Write**. Enter credentials only at the hidden prompts.
+- **Dashboard with console-only guests:** Run the verified binary on the server with `./dumbstack-tailscale install --console`. This skips guest enrollment and OAuth.
+
+On the client, use the same Tailscale identity and open the printed Serve URL. Guest passwords go directly to the guest over standard input. Dumbstack excludes them from SQLite, cloud-init and audit logs.
+
+## Build and test
+
+On a Linux x86-64 development machine, install [Go](../go.mod), GCC, Node.js and npm. From the repository root run
 
 ```sh
 (cd web && npm ci)
@@ -13,51 +34,6 @@ go test -race -timeout 120s ./...
 go vet ./...
 (cd web && npm test)
 (cd dist && sha256sum -c SHA256SUMS)
-dist/dumbstack-local install --plan
 ```
 
-The three builds share the same source. Their setup mode is compiled in. See [downloads](../README.md) and [file verification](../INSTALL.md).
-
-## Local only · T1
-
-On a fresh Ubuntu or Arch x86-64 laptop with systemd, KVM, an active default route and Internet access for downloads, run these commands from the download folder as a normal user.
-
-```sh
-grep "  dumbstack-local$" SHA256SUMS | sha256sum -c -
-chmod +x dumbstack-local
-./dumbstack-local doctor
-./dumbstack-local install --plan
-./dumbstack-local
-```
-
-Review the host changes before running setup. Local setup proceeds automatically through package and service configuration subject to sudo and package manager prompts. Set and repeat a website login password of 8–128 characters. Open http://localhost:8788 on this laptop. The portal binds IPv4 loopback only and checks the exact localhost hostname. Use the browser console with the guest password. No Tailscale client, Headscale, remote pairing, SSH alias or OAuth credentials are required. Guest outbound access is subject to the host firewall. The bridge guard drops new forwarded connections to guests. Do not forward the portal or guest ports. Use a trusted single-user laptop since other local software can reach loopback.
-
-For an existing v0.5.0 or later native host, run the matching installer and choose [Reinstall](../README.md#reinstall). This also works after app-only removal when the original host configuration, Incus resources and network guard are present. Setup stops for review on an edition mismatch, legacy installation or modified application unit.
-
-## Private LAN · T2
-
-Run `./dumbstack-lan` on the server and choose **1**. Run it on the client and choose **2** for connection instructions. A browser alone is sufficient for access.
-
-Setup detects one eligible private IPv4 address. If multiple addresses qualify, run `./dumbstack-lan setup-host lan PRIVATE_IP` on the server with the intended address. Use an active physical network adapter and a private IPv4 address with a /16 through /30 prefix. Reserve that address in DHCP or use a stable address before setup. The selected address and subnet are fixed at installation. The portal binds only that address on TCP 9443. The firewall guard rejects traffic arriving on other adapters and from outside the selected subnet. The application checks client addresses before TLS and requires administrator login. Existing firewall restrictions still apply. If a firewall blocks access, review a narrowly scoped exception for that interface and subnet. Never port-forward or reverse-proxy this listener.
-
-Open the printed HTTPS address on a device on that subnet. Inspect the self-signed server certificate and compare the complete SHA-256 fingerprint against the trusted installation terminal. Stop on a mismatch. Trust only the verified certificate. The certificate lasts one year. Automatic renewal and address changes are not supported yet. The private key stays on the server. VM access uses the authenticated browser console. Direct LAN forwarding to guests stays blocked. No Tailscale or Headscale setup is needed.
-
-## Remote · T3
-
-Run `./dumbstack-tailscale` on the server and choose **1**. For console-only guests without OAuth, run `./dumbstack-tailscale install --console` on the server instead. On a client, choose **2** to view the connection steps. Sign in to Tailscale with the server administrator identity and open the printed Serve URL.
-
-Use an unused Ubuntu or Arch Linux amd64 systemd host with KVM and a personal Tailscale login, working MagicDNS, HTTPS enabled and no existing Serve or Funnel configuration. Review Tailscale grants and tag:dumbstack first. If private guest access is enabled, provide a scoped OAuth client for Auth Keys Write and Devices Core Write at the hidden prompts. A password verifier and the OAuth credentials are installed in root-only files. Guest passwords are passed to the guest over standard input and excluded from SQLite, cloud-init and audit events. The guest maintains its own password verifier.
-
-On the fresh host, check the binary against a separately trusted release digest. Preview the installation plan.
-
-```sh
-./dumbstack-tailscale install --plan
-```
-
-## Shared host changes
-
-All editions use the [same host commands](../README.md#manage-dumbstack). Review the installation plan before launching setup. Setup proceeds after system authorization and credential entry.
-
-The installer creates dumbstack and dumbstack-helper users, root-owned credentials under /etc/dumbstack, units under /etc/systemd/system and an executable under /opt/dumbstack-managed. Local and Remote use loopback. Private LAN uses the selected LAN address. The agent uses a local socket and has privileged Incus access. The quota service requires root. Installation creates an Incus project and directory pool, private NAT bridge 172.31.255.0/24 and scoped nftables rules. It creates zero VMs. Review existing firewall forwarding, DHCP and DNS rules before approving. Existing firewall defaults remain in force. Unsupported topologies may block guest connectivity. The installation is not transactional. After a partial failure inspect completed steps before retrying. The installer has yet to be exercised on a fresh host.
-
-On a **v0.5.0 or later native** installation, during a maintenance window with idle queues, the separately approved `sudo ./MATCHING_INSTALLER update TRUSTED_SHA256` command verifies the supplied digest, replaces the binary, restarts the three application services and attempts binary rollback on failed service checks. It does not migrate unit files or roll back databases. Back up state first.
+The build writes three executables and checksums to `dist/`. Each binary embeds the dashboard, Go services, SQLite driver and installer. Guests use cloud-init and shell scripts.
