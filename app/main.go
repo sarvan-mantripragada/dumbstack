@@ -49,7 +49,7 @@ func command(args []string, out io.Writer) (serve bool, code int) {
 		switch args[0] {
 		case "help", "--help", "-h":
 			io.WriteString(out, "sudo dumbstack status | start | stop | restart | reinstall | uninstall    Manage the installed application.\n")
-			io.WriteString(out, "dumbstack mesh --help    Private device pairing.\ndumbstack serve    Start the portal with its systemd configuration and VM helper.\ndumbstack install [--plan]    Run setup or review packages.\ndumbstack-tailscale install --console    Use Tailscale only for the dashboard.\ndumbstack dependencies [--apply]    Review or install missing packages.\ndumbstack doctor    Inspect local installation and KVM without changes.\ndumbstack check-host    Read-only helper compatibility check.\ndumbstack agent | quota    Managed services.\ndumbstack update SHA256    Replace a native installation.\n")
+			io.WriteString(out, "dumbstack mesh --help    Private device pairing.\ndumbstack serve    Start the portal with its systemd configuration and VM helper.\ndumbstack install [--plan]    Run setup or review packages.\ndumbstack-tailscale install --console    Use Tailscale only for the dashboard.\ndumbstack doctor    Inspect local installation and KVM without changes.\ndumbstack check-host    Read-only helper compatibility check.\ndumbstack agent | quota    Managed services.\ndumbstack update SHA256    Replace a native installation.\n")
 			return false, 0
 		}
 	}

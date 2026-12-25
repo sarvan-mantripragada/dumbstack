@@ -11,7 +11,7 @@
 - Local tests cover the Go API, VM resource reservations, guest access modes, backup safeguards, pairing limits and browser interactions.
 - A loopback integration test with Headscale 0.29.9 enrolled two devices and verified that revoking a device closed its encrypted connection.
 
-- All three dependency plans were verified on Arch. Offline tests cover Tailscale package selection and checksum failures. Privileged package installation remains untested.
+- All three installers check for missing virtualization packages automatically. Privileged package installation remains untested.
 
 ## Remaining validation
 

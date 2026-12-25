@@ -48,10 +48,9 @@ Run `./dumbstack-tailscale` on the server and choose **1**. For console-only gue
 
 Use an unused Ubuntu or Arch Linux amd64 systemd host with KVM and a personal Tailscale login, working MagicDNS, HTTPS enabled and no existing Serve or Funnel configuration. Review Tailscale grants and tag:dumbstack first. If private guest access is enabled, provide a scoped OAuth client for Auth Keys Write and Devices Core Write at the hidden prompts. A password verifier and the OAuth credentials are installed in root-only files. Guest passwords are passed to the guest over standard input and excluded from SQLite, cloud-init and audit events. The guest maintains its own password verifier.
 
-On the fresh host, check the binary against a separately trusted release digest. Run these read-only previews.
+On the fresh host, check the binary against a separately trusted release digest. Preview the installation plan.
 
 ```sh
-./dumbstack-tailscale dependencies
 ./dumbstack-tailscale install --plan
 ```
 
