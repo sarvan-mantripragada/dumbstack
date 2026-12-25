@@ -41,6 +41,8 @@ Run these commands on the VM host. Let VM operations finish before interrupting 
 | Command | Effect |
 | --- | --- |
 | `sudo dumbstack status` | Show the dashboard URL and service states |
+| `dumbstack update --check` | Check for a newer stable release without installing it |
+| `sudo dumbstack update` | Update the installed edition and restart services |
 | `sudo dumbstack doctor` | Check KVM and the installation |
 | `sudo dumbstack start` | Start the dashboard and VM helper |
 | `sudo dumbstack stop` | Stop the dashboard and helper. VMs, isolation and CPU limits stay active |
@@ -56,7 +58,11 @@ After app removal, run the [matching installer](#install) and select **Reinstall
 
 ### Upgrade
 
-For v0.5.0 or later, back up host data and wait for idle VMs. Save the [release binary and SHA256SUMS](https://github.com/sarvan-mantripragada/dumbstack/releases/latest) in one folder. On the host, run this from that folder with the correct filename.
+Back up host data and wait for VM operations to finish.
+
+**v0.5.2 and later:** Run `sudo dumbstack update` on the VM host. It reads the release manifest from GitHub, downloads the matching edition and verifies its SHA-256 checksum. Review the version and type `UPDATE` to restart services. If already current, it exits without changes.
+
+**v0.5.0 and v0.5.1:** Upgrade manually once. Download the [matching binary and SHA256SUMS](https://github.com/sarvan-mantripragada/dumbstack/releases/latest) to one folder on the host. Select the correct filename below and run the commands from that folder. This method also works for offline updates.
 
 ```bash
 file=dumbstack-local  # or dumbstack-lan or dumbstack-tailscale

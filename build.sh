@@ -10,10 +10,11 @@ bash check-branding.sh
 (cd web && npm run build)
 go mod verify
 go test -trimpath -tags netgo,osusergo,sqlite_omit_load_extension -timeout 90s ./...
+version=$(node -p 'require("./install/release.json").version')
 mkdir -p dist
 for edition in local lan tailscale; do
   CGO_ENABLED=1 go build -buildvcs=false -trimpath -tags netgo,osusergo,sqlite_omit_load_extension \
-    -ldflags "-s -w -linkmode external -extldflags=-static -X main.edition=$edition" \
+    -ldflags "-s -w -linkmode external -extldflags=-static -X main.buildVersion=$version -X main.edition=$edition" \
     -o "dist/dumbstack-$edition" ./app
 done
 bash check-branding.sh dist/dumbstack-{local,lan,tailscale}

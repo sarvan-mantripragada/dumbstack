@@ -122,9 +122,14 @@ func nativeCommand(args []string) bool {
 			}
 			return
 		case "update":
-			ensure(len(args) == 2, "Supply the trusted release SHA256")
-			requireRoot()
-			updateNative(args[1])
+			if len(args) == 1 {
+				updateHost("")
+			} else if args[1] == "--check" {
+				latestRelease(edition, buildVersion, true, fetchRelease)
+			} else {
+				ensure(len(args[1]) == 64, "Use dumbstack update [--check] or supply a SHA256 digest")
+				updateHost(args[1])
+			}
 		}
 	})
 	if failure != nil {
@@ -377,17 +382,15 @@ func verifyServices() {
 		system("systemctl", "is-active", unit)
 	}
 }
-func updateNative(sum string) {
-	ensure(readText(installDir+"/native") == "v1" && digestFile("/proc/self/exe") == sum, "Expected a native install and matching release checksum")
-	installedOrigin("/")
+func updateNative(data []byte) {
 	if target, err := os.Readlink(commandPath); err != nil || target != binary {
 		absent(commandPath)
 	}
 	confirm("UPDATE")
 	next := binary + "." + nonce()
-	data, e := os.ReadFile("/proc/self/exe")
-	must(e)
+	defer os.Remove(next)
 	newFile(next, data, 0755)
+	ensure(digestFile(next) == fmt.Sprintf("%x", sha256.Sum256(data)), "Staged update failed verification")
 	prev := binary + ".previous-" + nonce()
 	must(os.Link(binary, prev))
 	must(os.Rename(next, binary))

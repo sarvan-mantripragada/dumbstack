@@ -8,6 +8,7 @@ Dumbstack is a Linux x86-64 preview. Use a spare host for testing.
 - Browser tests cover login, VM controls and responsive layouts.
 - All three release binaries passed checksum and read-only package checks.
 - Loopback tests covered LAN TLS, subnet filtering and device revocation with Headscale 0.29.9.
+- Update tests cover edition selection, version checks and checksum rejection.
 
 ## Still to verify
 
