@@ -26,6 +26,30 @@ Run **one** command as a regular user on Linux x86-64 with Bash and curl. It dow
 (d=$(mktemp -d "$HOME/dumbstack.XXXXXXXX") && cd "$d" && curl -fsSL https://github.com/sarvan-mantripragada/dumbstack/releases/download/v0.5.0/dumbstack-tailscale -o setup && echo "aea39d417236f8705b2dd61f8d52d4aed55e9e5571b134e0884251446cb9042e  setup" | sha256sum -c - && chmod +x setup && ./setup)
 ```
 
+## Dependencies only
+
+The normal installers already handle missing virtualization packages. To prepare a **VM host** separately, run one command in a regular user's terminal. Dashboard-only clients need no packages. The [script](dependencies.sh) verifies the selected installer and invokes its package manager step with sudo. It creates no VMs or portal configuration. Replace `--apply` with `--plan` to preview.
+
+### Local laptop
+
+```bash
+(f=$(mktemp) && trap 'rm -f -- "$f"' EXIT && curl -fsSL https://raw.githubusercontent.com/sarvan-mantripragada/dumbstack/main/dependencies.sh -o "$f" && echo "ce48e35feec8d7abf4aeecebd396d6291c961afe17408d2c6270204fbd1eeab2  $f" | sha256sum -c - && bash "$f" local --apply)
+```
+
+### Private LAN server
+
+```bash
+(f=$(mktemp) && trap 'rm -f -- "$f"' EXIT && curl -fsSL https://raw.githubusercontent.com/sarvan-mantripragada/dumbstack/main/dependencies.sh -o "$f" && echo "ce48e35feec8d7abf4aeecebd396d6291c961afe17408d2c6270204fbd1eeab2  $f" | sha256sum -c - && bash "$f" lan --apply)
+```
+
+### Tailscale server
+
+```bash
+(f=$(mktemp) && trap 'rm -f -- "$f"' EXIT && curl -fsSL https://raw.githubusercontent.com/sarvan-mantripragada/dumbstack/main/dependencies.sh -o "$f" && echo "ce48e35feec8d7abf4aeecebd396d6291c961afe17408d2c6270204fbd1eeab2  $f" | sha256sum -c - && bash "$f" tailscale --apply)
+```
+
+Packages include Incus, QEMU with SPICE, disk utilities, UEFI firmware, dnsmasq, nftables, IP tools and ISO creation tools. Packages may start distribution services. KVM requires host virtualization support. Tailscale mode also checks for the client and installs it from configured repositories if available. If unavailable, follow [Tailscale's Linux instructions](https://tailscale.com/download/linux) first. Sign in separately.
+
 ## Manage Dumbstack
 
 Run these commands on the VM host for Local, Private LAN and Tailscale. Fresh installs and native updates from v0.5.0 create `/usr/local/bin/dumbstack`.

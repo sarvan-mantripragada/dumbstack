@@ -7,6 +7,7 @@ if [[ $(go env GOOS) != linux || $(go env GOARCH) != amd64 ]]; then
   exit 1
 fi
 bash check-branding.sh
+bash install/test-dependencies.sh
 (cd web && npm run build)
 go mod verify
 go test -trimpath -tags netgo,osusergo,sqlite_omit_load_extension -timeout 90s ./...
