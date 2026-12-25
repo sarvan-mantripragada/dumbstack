@@ -227,6 +227,17 @@ try {
   assert.equal(await page.locator(".instance").count(), 2);
   await show("instances");
   await snap("instances");
+  const checkSSH = async (index) => {
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = async (text) => { window.copied = text; };
+    });
+    await page.getByRole("button", { name: "Copy SSH credentials" }).nth(index).click();
+    assert.equal(await page.evaluate(() => window.copied), "ssh clouduser@192.0.2.13");
+  };
+  await checkSSH(1);
+  await show("instance/" + vms[1].uid);
+  await checkSSH(0);
+  await show("instances");
   await button("Actions for web-01").click();
   await page.getByRole("menuitem", { name: "Delete instance" }).click();
   await page.getByRole("dialog").waitFor();

@@ -2,6 +2,8 @@
 
 **Linux amd64 preview**
 
+- Copy SSH credentials copies the SSH command from the instance list or details without storing passwords.
+
 - The application binary embeds the production frontend, portal, VM worker, CPU quota manager and interactive setup wizard.
 - The optional pairing commands use mDNS, certificate verification, one-use codes and independent Tailscale identities. A separate Headscale deployment is required.
 - Local tests cover the Go API, VM resource reservations, guest access modes, backup safeguards, pairing limits and browser interactions.

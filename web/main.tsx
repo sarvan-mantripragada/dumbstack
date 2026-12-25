@@ -371,13 +371,26 @@ function App() {
       });
     else ask(a, x, target);
   }
-  function copy(value: string) {
-    navigator.clipboard
-      .writeText(value)
-      .then(() => announce("Copied to clipboard"))
-      .catch(() =>
-        warn("Clipboard unavailable. Select and copy the text instead."),
-      );
+  async function copy(value: string, message = "Copied to clipboard") {
+    try {
+      await navigator.clipboard.writeText(value);
+      announce(message);
+    } catch {
+      warn("Clipboard unavailable. Select and copy the text instead.");
+    }
+  }
+  function sshButton(vm: VM) {
+    const ssh = command(vm);
+    return (
+      <Button
+        className="copy"
+        title={ssh}
+        onClick={() => copy(ssh, "SSH command copied")}
+      >
+        <Copy aria-hidden="true" />
+        Copy SSH credentials
+      </Button>
+    );
   }
   const brand = (
     <div className="brand">
@@ -693,10 +706,7 @@ function App() {
                   </div>
                   <div className="vmtools">
                     {x.ip ? (
-                      <Button className="copy" onClick={() => copy(command(x))}>
-                        <Copy />
-                        Copy SSH
-                      </Button>
+                      sshButton(x)
                     ) : (
                       <Button variant="outline" onClick={() => go(7, x)}>
                         View details
@@ -817,10 +827,11 @@ function App() {
                           {v.ip} <Copy />
                         </button>
                       </div>
-                      <button className="link" onClick={() => copy(command(v))}>
+                      <div className="row">
                         <Terminal />
-                        {command(v)} <Copy />
-                      </button>
+                        <code>{command(v)}</code>
+                        {sshButton(v)}
+                      </div>
                     </>
                   )}
                   <div className="actions">
