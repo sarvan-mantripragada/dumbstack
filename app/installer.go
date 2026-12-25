@@ -99,13 +99,15 @@ func nativeCommand(args []string) bool {
 				wizard()
 				return
 			}
-			heading("Dumbstack   /   " + edition)
-			fmt.Println("  Linux x86-64   ·   Incus + KVM\n  Private bridge    172.31.255.0/24\n  No VMs created during setup.")
+			preview := mode == "install" || len(args) == 1
+			if preview {
+				heading("Dumbstack   /   " + edition)
+			}
 			packages := dependencyPlan()
-			if len(packages) == 0 {
+			if preview && len(packages) == 0 {
 				fmt.Println("No missing packages detected")
 			}
-			if len(packages) > 0 {
+			if preview && len(packages) > 0 {
 				fmt.Println("Package command:", strings.Join(packages, " "))
 			}
 			if mode == "dependencies" && len(args) == 2 && len(packages) > 0 {
@@ -232,6 +234,9 @@ func installationUnits(access string) map[string]string {
 }
 
 func installFresh(access string) {
+	progress := setupProgress{out: os.Stdout, live: term.IsTerminal(1) && os.Getenv("TERM") != "dumb"}
+	defer progress.finish()
+	progress.step("Checking host")
 	absent(commandPath)
 	hardware()
 	for _, p := range []string{installDir, "/etc/dumbstack", "/etc/dumbstack-guard.nft", "/var/lib/dumbstack", "/var/lib/dumbstack-helper", "/sys/class/net/dumbstack0", "/run/dumbstack-helper.sock"} {
@@ -249,7 +254,6 @@ func installFresh(access string) {
 	if access == "lan" {
 		lan, device = chooseLAN()
 		addr = lanAddress(lan)
-		fmt.Println("  Allow HTTPS from", lan.Masked(), "via", device, "only. Existing firewall restrictions stay in effect.")
 	} else if access != "local" {
 		addr = "127.0.0.1:8787"
 		host, login = portalIdentity()
@@ -283,9 +287,8 @@ func installFresh(access string) {
 		absent("/etc/systemd/system/" + name)
 		ensure(system("systemctl", "show", "-p", "LoadState", "--value", name) == "not-found", "Existing unit")
 	}
-	fmt.Println("This creates service accounts, /etc/dumbstack, /opt/dumbstack-managed, systemd units and the private network on", uplink)
-	fmt.Println("Review guest isolation and firewall forwarding first. Existing services and firewall defaults will be preserved.")
 
+	progress.finish()
 	pw := hidden("Set password for website login (8–128 characters)")
 	ensure(validPassword(pw) && pw == hidden("Repeat password"), "Invalid password or mismatch")
 	salt, _ := hex.DecodeString(nonce())
@@ -295,6 +298,7 @@ func installFresh(access string) {
 	if access == "tailscale" {
 		client, secret = hidden("OAuth client ID"), hidden("OAuth secret")
 	}
+	progress.step("Starting Incus")
 	system("systemctl", "start", "incus.service")
 	ensure(system("incus", "config", "get", "core.https_address") == "", "Incus remote listener")
 	for _, kind := range []string{"project", "storage", "network"} {
@@ -304,6 +308,7 @@ func installFresh(access string) {
 			ensure(r["name"] != "dumbstack" && r["name"] != "dumbstack0", "Existing Incus resources")
 		}
 	}
+	progress.step("Installing Dumbstack")
 	must(os.Mkdir("/etc/dumbstack", 0700))
 	must(os.Mkdir(installDir, 0755))
 	data, e := os.ReadFile("/proc/self/exe")
@@ -331,8 +336,10 @@ func installFresh(access string) {
 	for name, content := range units {
 		newFile("/etc/systemd/system/"+name, []byte(content), 0644)
 	}
+	progress.step("Securing network")
 	system("systemctl", "daemon-reload")
 	system("systemctl", "enable", "--now", "dumbstack-guard.service")
+	progress.step("Creating VM resources")
 	system("incus", "project", "create", "dumbstack", "-c", "features.networks=false")
 	system("incus", "storage", "create", "dumbstack", "dir")
 	system("incus", "network", "create", "dumbstack0", "ipv4.address=172.31.255.1/24", "ipv4.nat=true", "ipv4.firewall=false", "ipv6.address=none")
@@ -342,9 +349,12 @@ func installFresh(access string) {
 	}
 	system("incus", "--project", "dumbstack", "profile", "device", "add", "dumbstack", "eth0", "nic", "name=eth0", "network=dumbstack0")
 	newFile(installDir+"/native", []byte("v1"), 0600)
+	progress.step("Starting services")
 	system("systemctl", "enable", "--now", "incus.service", "dumbstack-helper.socket", "dumbstack-quota.service", "dumbstack-helper.service", "dumbstack.service")
+	progress.step("Checking services")
 	verifyServices()
 	linkCommand()
+	progress.finish()
 	if lan.IsValid() {
 		heading("Server ready")
 		fmt.Println("  Dashboard    https://" + addr + "\n  SHA-256      " + fingerprint)
@@ -355,7 +365,9 @@ func installFresh(access string) {
 		fmt.Println("  " + localOrigin)
 		return
 	}
+	progress.step("Connecting Tailscale")
 	system("tailscale", "serve", "--bg", "http://127.0.0.1:8787")
+	progress.finish()
 	heading("Server ready")
 	fmt.Println("  Dashboard    https://" + host)
 }

@@ -25,6 +25,31 @@ func guestRemote() bool {
 // Set by build.sh. The setup flow does not depend on the filename.
 var edition = "local"
 
+// Clear the active line only on interactive terminals. Keep logs line-oriented.
+type setupProgress struct {
+	out    io.Writer
+	live   bool
+	active bool
+}
+
+func (p *setupProgress) step(label string) {
+	if p.live && p.active {
+		fmt.Fprint(p.out, "\r\033[2K")
+	}
+	fmt.Fprint(p.out, "  Setting up > ", label)
+	p.active = p.live
+	if !p.live {
+		fmt.Fprintln(p.out)
+	}
+}
+
+func (p *setupProgress) finish() {
+	if p.active {
+		fmt.Fprintln(p.out)
+		p.active = false
+	}
+}
+
 func heading(label string) {
 	if term.IsTerminal(1) && os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb" {
 		label = "\033[1;36m" + label + "\033[0m"
@@ -147,7 +172,7 @@ func localSetup(access string) {
 		} else {
 			exe, e := os.Executable()
 			must(e)
-			fmt.Printf("  sudo %q reinstall\n", exe)
+			fmt.Println("  Setting up > Reinstall")
 			interactive("sudo", exe, "reinstall")
 		}
 		return
@@ -159,27 +184,19 @@ func localSetup(access string) {
 	must(err)
 	if os.Geteuid() != 0 {
 		if access == "lan" {
-			lan, device := chooseLAN()
+			lan, _ := chooseLAN()
 			selectedLAN = lan.Addr().String()
-			fmt.Printf("  Dashboard   https://%s\n  Network     %s on %s\n  VM access   Browser console\n", lanAddress(lan), lan.Masked(), device)
 		} else if access == "local" {
-			fmt.Println("  Dashboard   " + localOrigin + "\n  VM access   Browser console")
 			_, err := os.Stat("/dev/kvm")
 			ensure(err == nil, "KVM unavailable. Check hardware virtualization before setup.")
 		} else {
-			if access == "tailscale" {
-				fmt.Println("  Have your scoped Tailscale OAuth credentials ready.")
-			}
-			fmt.Println("\n  Checking host Tailscale…")
+			fmt.Println("  Setting up > Checking Tailscale")
 			portalIdentity()
-			fmt.Println("  ✓ Connected · Portal hostname and owner verified")
 		}
 	}
 	if plan := dependencyPlan(); len(plan) > 0 {
-		heading("Missing packages")
-		fmt.Println("  " + strings.Join(plan, " "))
+		fmt.Println("  Setting up > Installing dependencies")
 		if os.Geteuid() != 0 {
-			fmt.Printf("  Install missing dependencies\n  sudo %q dependencies --apply\n", exe)
 
 			interactive("sudo", exe, "dependencies", "--apply")
 		} else {
@@ -188,14 +205,6 @@ func localSetup(access string) {
 	}
 	ensure(len(dependencyPlan()) == 0, "Missing host dependencies")
 	if os.Geteuid() != 0 {
-		if access == "lan" {
-			fmt.Printf("\n  Configure Incus, guest isolation, system services and subnet HTTPS.\n  sudo %q setup-host lan %s\n", exe, selectedLAN)
-		} else if access == "local" {
-			fmt.Printf("\n  Configure Incus, private bridge, firewall guard and services.\n  sudo %q setup-host local\n", exe)
-		} else {
-			fmt.Printf("\n  Host setup  ·  Incus, private bridge, firewall guard and services\n  Portal      ·  Tailscale Serve\n  VM access   ·  %[2]s\n\n  sudo %[1]q setup-host %[2]s\n", exe, access)
-		}
-
 		args := []string{exe, "setup-host", access}
 		if selectedLAN != "" {
 			args = append(args, selectedLAN)

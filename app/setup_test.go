@@ -67,3 +67,21 @@ func TestPreviousLayout(t *testing.T) {
 		t.Fatal("previous installation missed")
 	}
 }
+
+func TestSetupProgress(t *testing.T) {
+	for _, live := range []bool{false, true} {
+		var out strings.Builder
+		p := setupProgress{out: &out, live: live}
+		p.step("Checking host")
+		p.step("Starting services")
+		p.finish()
+		p.finish()
+		sep := "\n"
+		if live {
+			sep = "\r\033[2K"
+		}
+		if got := out.String(); got != "  Setting up > Checking host"+sep+"  Setting up > Starting services\n" {
+			t.Fatalf("%q", got)
+		}
+	}
+}

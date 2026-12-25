@@ -2,6 +2,8 @@
 
 **Linux amd64 preview**
 
+- v0.5.1 updates one terminal line during host setup. Password prompts, errors and the final connection details remain visible.
+
 - Copy SSH credentials copies the SSH command from the instance list or details without storing passwords.
 
 - The application binary embeds the production frontend, portal, VM worker, CPU quota manager and interactive setup wizard.

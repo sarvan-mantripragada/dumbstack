@@ -4,26 +4,26 @@ Manage KVM virtual machines from a private dashboard on your Linux laptop or ser
 
 ## One-line install
 
-**Existing hosts through v0.4.1** use an earlier storage and service layout. Keep using your installed release until migration is available. The v0.5.0 commands below target fresh hosts and installations that already use the new layout.
+**Existing hosts through v0.4.1** use an earlier storage and service layout. Keep using your installed release until migration is available. The v0.5.1 commands below target fresh hosts and installations that already use the new layout.
 
-Run **one** command as a regular user on Linux x86-64 with Bash and curl. It downloads v0.5.0 into a new folder in your home directory, verifies the checksum and starts setup.
+Run **one** command as a regular user on Linux x86-64 with Bash and curl. It downloads v0.5.1 into a new folder in your home directory, verifies the checksum and starts setup.
 
 ### Local only
 
 ```bash
-(d=$(mktemp -d "$HOME/dumbstack.XXXXXXXX") && cd "$d" && curl -fsSL https://github.com/sarvan-mantripragada/dumbstack/releases/download/v0.5.0/dumbstack-local -o setup && echo "b022c4b434fb9727eebd63cff060e92809b68a41019ac230d16b8d110d7eb1de  setup" | sha256sum -c - && chmod +x setup && ./setup)
+(d=$(mktemp -d "$HOME/dumbstack.XXXXXXXX") && cd "$d" && curl -fsSL https://github.com/sarvan-mantripragada/dumbstack/releases/download/v0.5.1/dumbstack-local -o setup && echo "95f9ca1874ab58a8264e52bf6b651ed1d615e30bb2d97323e79abc9670bbd80c  setup" | sha256sum -c - && chmod +x setup && ./setup)
 ```
 
 ### Private LAN
 
 ```bash
-(d=$(mktemp -d "$HOME/dumbstack.XXXXXXXX") && cd "$d" && curl -fsSL https://github.com/sarvan-mantripragada/dumbstack/releases/download/v0.5.0/dumbstack-lan -o setup && echo "9bad5174f297c389fa7a40f4e2329a8d5b638c68005779788f38b544485270c3  setup" | sha256sum -c - && chmod +x setup && ./setup)
+(d=$(mktemp -d "$HOME/dumbstack.XXXXXXXX") && cd "$d" && curl -fsSL https://github.com/sarvan-mantripragada/dumbstack/releases/download/v0.5.1/dumbstack-lan -o setup && echo "721a7c9044077262552bc0d459850dc0fc9fbcced57cb4121a22b43dadcbf659  setup" | sha256sum -c - && chmod +x setup && ./setup)
 ```
 
 ### Remote via Tailscale
 
 ```bash
-(d=$(mktemp -d "$HOME/dumbstack.XXXXXXXX") && cd "$d" && curl -fsSL https://github.com/sarvan-mantripragada/dumbstack/releases/download/v0.5.0/dumbstack-tailscale -o setup && echo "aea39d417236f8705b2dd61f8d52d4aed55e9e5571b134e0884251446cb9042e  setup" | sha256sum -c - && chmod +x setup && ./setup)
+(d=$(mktemp -d "$HOME/dumbstack.XXXXXXXX") && cd "$d" && curl -fsSL https://github.com/sarvan-mantripragada/dumbstack/releases/download/v0.5.1/dumbstack-tailscale -o setup && echo "8fe098432795fe7d59791535c718b7c50ccada6153fe59f80a30e57f9dd7105e  setup" | sha256sum -c - && chmod +x setup && ./setup)
 ```
 
 ## Dependencies only
@@ -33,19 +33,19 @@ The normal installers already handle missing virtualization packages. To prepare
 ### Local laptop
 
 ```bash
-(f=$(mktemp) && trap 'rm -f -- "$f"' EXIT && curl -fsSL https://raw.githubusercontent.com/sarvan-mantripragada/dumbstack/main/dependencies.sh -o "$f" && echo "ce48e35feec8d7abf4aeecebd396d6291c961afe17408d2c6270204fbd1eeab2  $f" | sha256sum -c - && bash "$f" local --apply)
+(f=$(mktemp) && trap 'rm -f -- "$f"' EXIT && curl -fsSL https://raw.githubusercontent.com/sarvan-mantripragada/dumbstack/main/dependencies.sh -o "$f" && echo "a14fa3be5102ef194fd05f04809510db2f957c53f08c0fc1f824e7ca44b6fb17  $f" | sha256sum -c - && bash "$f" local --apply)
 ```
 
 ### Private LAN server
 
 ```bash
-(f=$(mktemp) && trap 'rm -f -- "$f"' EXIT && curl -fsSL https://raw.githubusercontent.com/sarvan-mantripragada/dumbstack/main/dependencies.sh -o "$f" && echo "ce48e35feec8d7abf4aeecebd396d6291c961afe17408d2c6270204fbd1eeab2  $f" | sha256sum -c - && bash "$f" lan --apply)
+(f=$(mktemp) && trap 'rm -f -- "$f"' EXIT && curl -fsSL https://raw.githubusercontent.com/sarvan-mantripragada/dumbstack/main/dependencies.sh -o "$f" && echo "a14fa3be5102ef194fd05f04809510db2f957c53f08c0fc1f824e7ca44b6fb17  $f" | sha256sum -c - && bash "$f" lan --apply)
 ```
 
 ### Tailscale server
 
 ```bash
-(f=$(mktemp) && trap 'rm -f -- "$f"' EXIT && curl -fsSL https://raw.githubusercontent.com/sarvan-mantripragada/dumbstack/main/dependencies.sh -o "$f" && echo "ce48e35feec8d7abf4aeecebd396d6291c961afe17408d2c6270204fbd1eeab2  $f" | sha256sum -c - && bash "$f" tailscale --apply)
+(f=$(mktemp) && trap 'rm -f -- "$f"' EXIT && curl -fsSL https://raw.githubusercontent.com/sarvan-mantripragada/dumbstack/main/dependencies.sh -o "$f" && echo "a14fa3be5102ef194fd05f04809510db2f957c53f08c0fc1f824e7ca44b6fb17  $f" | sha256sum -c - && bash "$f" tailscale --apply)
 ```
 
 Packages include Incus, QEMU with SPICE, disk utilities, UEFI firmware, dnsmasq, nftables, IP tools and ISO creation tools. Packages may start distribution services. KVM requires host virtualization support. Tailscale mode also checks for the client and installs it from configured repositories if available. If unavailable, follow [Tailscale's Linux instructions](https://tailscale.com/download/linux) first. Sign in separately.
@@ -74,7 +74,7 @@ After an app-only uninstall on v0.5.0 or later, use the [one-line installer](#on
 
 ### Upgrade an existing host
 
-On a native installation using the v0.5.0 layout, download the matching edition and [SHA256SUMS](https://github.com/sarvan-mantripragada/dumbstack/releases/download/v0.5.0/SHA256SUMS) into one folder. Back up the host state and wait for idle VM operations. Run the following in that folder, replacing `dumbstack-local` with the matching filename for LAN or Tailscale.
+On a native installation using the v0.5.0 layout, download the matching edition and [SHA256SUMS](https://github.com/sarvan-mantripragada/dumbstack/releases/download/v0.5.1/SHA256SUMS) into one folder. Back up the host state and wait for idle VM operations. Run the following in that folder, replacing `dumbstack-local` with the matching filename for LAN or Tailscale.
 
 ```bash
 file=dumbstack-local
@@ -90,11 +90,11 @@ For Linux x86-64. Choose the file that matches where you want to connect.
 
 | Download | Where to run it |
 | --- | --- |
-| **[dumbstack-local](https://github.com/sarvan-mantripragada/dumbstack/releases/download/v0.5.0/dumbstack-local)** | One computer. Opens setup directly for a localhost dashboard. |
-| **[dumbstack-lan](https://github.com/sarvan-mantripragada/dumbstack/releases/download/v0.5.0/dumbstack-lan)** | Server and client on the same private subnet. |
-| **[dumbstack-tailscale](https://github.com/sarvan-mantripragada/dumbstack/releases/download/v0.5.0/dumbstack-tailscale)** | Private remote access over Tailscale. |
+| **[dumbstack-local](https://github.com/sarvan-mantripragada/dumbstack/releases/download/v0.5.1/dumbstack-local)** | One computer. Opens setup directly for a localhost dashboard. |
+| **[dumbstack-lan](https://github.com/sarvan-mantripragada/dumbstack/releases/download/v0.5.1/dumbstack-lan)** | Server and client on the same private subnet. |
+| **[dumbstack-tailscale](https://github.com/sarvan-mantripragada/dumbstack/releases/download/v0.5.1/dumbstack-tailscale)** | Private remote access over Tailscale. |
 
-[Checksums](https://github.com/sarvan-mantripragada/dumbstack/releases/download/v0.5.0/SHA256SUMS) · [What gets installed](INSTALL.md) · [Setup guide](docs/NATIVE.md)
+[Checksums](https://github.com/sarvan-mantripragada/dumbstack/releases/download/v0.5.1/SHA256SUMS) · [What gets installed](INSTALL.md) · [Setup guide](docs/NATIVE.md)
 
 Local starts setup immediately. Review [host changes](INSTALL.md) before running it. After system permission prompts, set and repeat your website password. For LAN or Tailscale, run the matching file on your server first and choose **1 · Server**. On your laptop, **2 · Client** shows browser connection instructions without installing services. You can also open the printed dashboard URL directly.
 
