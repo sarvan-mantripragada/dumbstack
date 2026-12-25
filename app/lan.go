@@ -10,13 +10,13 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"fmt"
+	"io"
 	"math/big"
 	"net"
 	"net/http"
 	"net/netip"
 	"os"
 	"path/filepath"
-	"regexp"
 
 	"time"
 )
@@ -34,10 +34,10 @@ func chooseLAN() (netip.Prefix, string) {
 	var names []string
 	var candidates []netip.Prefix
 	for _, i := range interfaces {
-		if i.Flags&net.FlagUp == 0 || i.Flags&(net.FlagLoopback|net.FlagPointToPoint) != 0 || !regexp.MustCompile("^[a-zA-Z0-9_.-]{1,15}$").MatchString(i.Name) {
+		if i.Flags&net.FlagUp == 0 || i.Flags&(net.FlagLoopback|net.FlagPointToPoint) != 0 || !nicName.MatchString(i.Name) {
 			continue
 		}
-		if _, err := os.Stat("/sys/class/net/" + i.Name + "/device"); err != nil {
+		if !physicalNIC(i.Name) {
 			continue
 		}
 		addrs, err := i.Addrs()
@@ -55,8 +55,30 @@ func chooseLAN() (netip.Prefix, string) {
 		}
 	}
 	ensure(len(names) > 0, "No active LAN adapter with private IPv4 and /16 to /30 prefix. Check the server network.")
-	ensure(len(names) == 1, "Multiple LAN addresses detected. Setup stopped to avoid exposing the wrong subnet. Select one with setup-host lan <private-ip>.")
-	return candidates[0], names[0]
+	if len(names) == 1 {
+		return candidates[0], names[0]
+	}
+	ensure(selectedLAN == "", "LAN address belongs to multiple interfaces")
+	idx := pickLAN(os.Stdin, os.Stdout, names, candidates)
+	return candidates[idx], names[idx]
+}
+
+func pickLAN(in io.Reader, out io.Writer, names []string, addrs []netip.Prefix) int {
+	fmt.Fprintln(out, "  Choose the dashboard network")
+	for i, name := range names {
+		fmt.Fprintf(out, "  %d   %s   %s\n", i+1, name, addrs[i])
+	}
+	fmt.Fprint(out, "  Network > ")
+	var choice string
+	_, err := fmt.Fscanln(in, &choice)
+	if err == nil {
+		for i := range names {
+			if choice == fmt.Sprint(i+1) {
+				return i
+			}
+		}
+	}
+	panic(refusal("No valid dashboard network selected"))
 }
 
 func lanGuard(p netip.Prefix, device string) string {

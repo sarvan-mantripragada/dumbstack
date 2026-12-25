@@ -4,13 +4,19 @@ Use a Linux x86-64 host running Ubuntu or Arch with systemd, hardware virtualiza
 
 Run the [installer](../README.md#install) on the VM host. Set a website password of 8–128 characters and open the printed URL. For LAN and Tailscale, **Server** installs the app. **Client** only displays connection instructions.
 
+## Wi-Fi and Ethernet
+
+For new installs starting with v0.5.3, connect both adapters before setup if guests should use either connection. Setup records physical adapters with IPv4 default routes. Linux selects the outgoing route. A VPN or virtual adapter alongside another default route requires manual review.
+
+An application update preserves the existing network guard. It does not add new adapters. If guests lose internet after a route change, compare the devices in `ip -4 route show default` with the saved list in `/etc/dumbstack/uplink` on the VM host.
+
 ## Local only
 
 Open `http://localhost:8788` on the host. The dashboard binds to IPv4 loopback and checks the hostname. Use a trusted computer because other local software can reach loopback. Access guests through the browser console. Keep dashboard and guest ports private.
 
 ## Private LAN
 
-1. Reserve a private IPv4 address on a physical interface with a /16 to /30 prefix. Setup fixes the address and subnet. If several addresses qualify, specify one using the verified LAN binary on the server with `sudo ./dumbstack-lan setup-host lan PRIVATE_IP` after installing dependencies.
+1. Reserve a private IPv4 address on a physical interface with a /16 to /30 prefix. Setup fixes the address and subnet. If several addresses qualify, choose one at the dashboard network prompt. Keep that interface connected. The dashboard stays on that address even when the guest internet route changes.
 2. Allow TCP 9443 only from that subnet on the selected interface. Keep port forwarding and reverse proxies disabled. LAN clients use the browser console for guests.
 3. Compare the full SHA-256 certificate fingerprint with the server terminal before signing in. **Stop if it differs.** The self-signed certificate expires after one year. Renewal and address changes are manual.
 

@@ -13,6 +13,7 @@ Dumbstack is a Linux x86-64 preview. Use a spare host for testing.
 ## Still to verify
 
 - Fresh installs, upgrades, rollback, removal and reinstall on Ubuntu and Arch. Service tests use simulated system commands.
+- Wi-Fi and Ethernet failover on a physical host. Route selection and adapter validation have automated tests.
 - Physical LAN discovery, firewall isolation, NAT traversal and remote guest enrollment.
 - End-to-end VM creation, SSH access and backup recovery on real hosts.
 

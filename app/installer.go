@@ -13,7 +13,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 )
@@ -271,17 +270,9 @@ func installFresh(access string) {
 	l.Close()
 	var routes []row
 	must(json.Unmarshal([]byte(system("ip", "-j", "-4", "route", "show")), &routes))
-	uplink := ""
-	for _, r := range routes {
-		if r["dst"] == "default" {
-			ensure(uplink == "", "Multiple uplinks require manual review")
-			uplink = r.str("dev")
-		} else if p, e := netip.ParsePrefix(r.str("dst")); e == nil {
-			ensure(!p.Overlaps(netip.MustParsePrefix("172.31.255.0/24")), "Network conflict")
-		}
-	}
-	ensure(regexp.MustCompile("^[a-zA-Z0-9_.-]{1,15}$").MatchString(uplink) && uplink != "tailscale0", "Review uplink")
-	nft := strings.ReplaceAll(bundled("dumbstack.nft"), "{{UPLINK}}", uplink)
+	uplinks := hostUplinks(routes, physicalNIC)
+	uplink := strings.Join(uplinks, ",")
+	nft := guestGuard(uplinks)
 	if lan.IsValid() {
 		nft += lanGuard(lan, device)
 	}
