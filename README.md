@@ -42,6 +42,7 @@ Run these commands on the VM host. Let VM operations finish before interrupting 
 | --- | --- |
 | `sudo dumbstack status` | Show the dashboard URL and service states |
 | `dumbstack update --check` | Check for a newer stable release without installing it |
+| `sudo dumbstack refresh-uplinks` | [Add connected adapters](docs/NATIVE.md#wi-fi-and-ethernet) for Local VM traffic |
 | `sudo dumbstack update` | Update the installed edition and restart services |
 | `sudo dumbstack doctor` | Check KVM and the installation |
 | `sudo dumbstack start` | Start the dashboard and VM helper |

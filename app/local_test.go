@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -64,5 +65,34 @@ func TestLocalInstallConfig(t *testing.T) {
 	unit := helperConfig(bundled("systemd/dumbstack-helper.service"), "local")
 	if !strings.Contains(env, "ORIGIN="+localOrigin) || strings.Contains(env, "ADMIN_LOGIN") || strings.Contains(unit, "LoadCredential=") || !strings.Contains(unit, "DUMBSTACK_GUEST_ACCESS=local") {
 		t.Fatal("local mode configuration")
+	}
+}
+
+func TestLocalListeners(t *testing.T) {
+	listeners, err := localListeners("0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range listeners {
+		defer l.Close()
+		if !l.Addr().(*net.TCPAddr).IP.IsLoopback() {
+			t.Fatal(l.Addr())
+		}
+		go http.Serve(l, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if !(&portal{origin: localOrigin}).trustedRequest(r) {
+				w.WriteHeader(403)
+			}
+		}))
+		req, _ := http.NewRequest("GET", "http://"+l.Addr().String(), nil)
+		req.Host = "localhost:8788"
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != 200 {
+			t.Fatal(l.Addr(), res.Status)
+		}
+		t.Log(l.Addr())
 	}
 }

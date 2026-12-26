@@ -28,7 +28,7 @@ func nativeCommand(args []string) bool {
 	if os.Geteuid() == 0 {
 		must(os.Setenv("PATH", "/usr/sbin:/usr/bin:/sbin:/bin"))
 	}
-	if mode != "reinstall" && mode != "start" && mode != "stop" && mode != "restart" && mode != "status" && mode != "uninstall" && mode != "doctor" && mode != "mesh" && mode != "setup-host" && mode != "check-host" && mode != "install" && mode != "dependencies" && mode != "update" && mode != "agent" && mode != "quota" {
+	if mode != "refresh-uplinks" && mode != "reinstall" && mode != "start" && mode != "stop" && mode != "restart" && mode != "status" && mode != "uninstall" && mode != "doctor" && mode != "mesh" && mode != "setup-host" && mode != "check-host" && mode != "install" && mode != "dependencies" && mode != "update" && mode != "agent" && mode != "quota" {
 		return false
 	}
 	failure := guard(func() {
@@ -44,6 +44,9 @@ func nativeCommand(args []string) bool {
 		}
 		ensure(len(args) == 1 || len(args) == 2 && (mode == "setup-host" || mode == "dependencies" && args[1] == "--apply" || mode == "install" && (args[1] == "--lan" || args[1] == "--remote" || args[1] == "--console" || args[1] == "--plan" || args[1] == "--local") || mode == "update"), "Invalid arguments")
 		switch mode {
+		case "refresh-uplinks":
+			requireRoot()
+			refreshUplinks()
 		case "reinstall":
 			requireRoot()
 			reinstall()
@@ -265,9 +268,19 @@ func installFresh(access string) {
 		must(json.Unmarshal([]byte(system("tailscale", "serve", "status", "--json")), &serve))
 		ensure(len(serve) == 0, "Serve configuration already exists")
 	}
-	l, e := net.Listen("tcp4", addr)
-	ensure(e == nil, "Port occupied")
-	l.Close()
+	if access == "local" {
+		_, port, err := net.SplitHostPort(addr)
+		must(err)
+		listeners, err := localListeners(port)
+		ensure(err == nil, "Local dashboard port unavailable")
+		for _, listener := range listeners {
+			listener.Close()
+		}
+	} else {
+		l, err := net.Listen("tcp4", addr)
+		ensure(err == nil, "Port occupied")
+		l.Close()
+	}
 	var routes []row
 	must(json.Unmarshal([]byte(system("ip", "-j", "-4", "route", "show")), &routes))
 	uplinks := hostUplinks(routes, physicalNIC)
@@ -276,7 +289,7 @@ func installFresh(access string) {
 	if lan.IsValid() {
 		nft += lanGuard(lan, device)
 	}
-	_, e = commandOutput(10, nft, "nft", "--check", "-f", "-")
+	_, e := commandOutput(10, nft, "nft", "--check", "-f", "-")
 	ensure(e == nil, "Cannot apply private bridge guard")
 	units := installationUnits(access)
 	for name := range units {

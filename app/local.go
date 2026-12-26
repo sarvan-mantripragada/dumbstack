@@ -1,9 +1,12 @@
 package main
 
 import (
+	"errors"
+	"net"
 	"net/http"
 	"net/netip"
 	"strings"
+	"syscall"
 )
 
 // Use a separate port so an existing Serve target on 8787 cannot reach T1.
@@ -44,4 +47,38 @@ func hostEnvironment(access, host, login string) string {
 		return "DUMBSTACK_MODE=local\nORIGIN=" + localOrigin + "\nDUMBSTACK_HOST=local\n"
 	}
 	return "ADMIN_LOGIN=" + login + "\nORIGIN=https://" + host + "\nDUMBSTACK_HOST=" + strings.Split(host, ".")[0] + "\n"
+}
+
+// localhost can resolve to either loopback family, independently of the uplink.
+func localListeners(port string) ([]net.Listener, error) {
+	v4, err := net.Listen("tcp4", "127.0.0.1:"+port)
+	if err != nil {
+		return nil, err
+	}
+	v6, err := net.Listen("tcp6", net.JoinHostPort("::1", port))
+	if err == nil {
+		return []net.Listener{v4, v6}, nil
+	}
+	if errors.Is(err, syscall.EAFNOSUPPORT) || errors.Is(err, syscall.EADDRNOTAVAIL) || errors.Is(err, syscall.EPROTONOSUPPORT) {
+		return []net.Listener{v4}, nil
+	}
+	v4.Close()
+	return nil, err
+}
+
+func serveLocal(s *http.Server) error {
+	_, port, err := net.SplitHostPort(s.Addr)
+	if err != nil {
+		return err
+	}
+	listeners, err := localListeners(port)
+	if err != nil {
+		return err
+	}
+	done := make(chan error, len(listeners))
+	for _, l := range listeners {
+		defer l.Close()
+		go func() { done <- s.Serve(l) }()
+	}
+	return <-done
 }

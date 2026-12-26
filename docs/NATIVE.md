@@ -10,9 +10,11 @@ For new installs starting with v0.5.3, connect both adapters before setup if gue
 
 An application update preserves the existing network guard. It does not add new adapters. If guests lose internet after a route change, compare the devices in `ip -4 route show default` with the saved list in `/etc/dumbstack/uplink` on the VM host.
 
+For Local installs on v0.5.4 or later, connect both adapters and run `sudo dumbstack refresh-uplinks` on the host. Review the listed adapters before typing `APPLY`. This replaces the Dumbstack inet guard and saves the adapter list. It requires the original guard file and all previously configured links. Network counters pick up the change after the helper restarts.
+
 ## Local only
 
-Open `http://localhost:8788` on the host. The dashboard binds to IPv4 loopback and checks the hostname. Use a trusted computer because other local software can reach loopback. Access guests through the browser console. Keep dashboard and guest ports private.
+Open `http://localhost:8788` on the host. The dashboard binds to IPv4 and available IPv6 loopback addresses and checks the hostname. Use a trusted computer because other local software can reach loopback. Access guests through the browser console. Keep dashboard and guest ports private.
 
 ## Private LAN
 

@@ -39,3 +39,20 @@ func TestPickLAN(t *testing.T) {
 		}
 	}
 }
+
+func TestExpandLocalGuard(t *testing.T) {
+	routes := []row{{"dst": "default", "dev": "wifi0"}, {"dst": "default", "dev": "eth0"}}
+	physical := func(string) bool { return true }
+	old := "DUMBSTACK_UPLINKS=wifi0\n"
+	rules := guestGuard([]string{"wifi0"})
+	saved, updated := expandedGuard(old, rules, routes, physical)
+	if saved != "DUMBSTACK_UPLINKS=eth0,wifi0\n" || updated != guestGuard([]string{"eth0", "wifi0"}) {
+		t.Fatal(saved)
+	}
+	if guard(func() { expandedGuard(old, rules+"# custom", routes, physical) }) == nil {
+		t.Fatal("custom rules replaced")
+	}
+	if guard(func() { expandedGuard(old, rules, routes[1:], physical) }) == nil {
+		t.Fatal("adapter removed")
+	}
+}
