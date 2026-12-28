@@ -9,7 +9,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"github.com/coder/websocket"
 	"github.com/creack/pty"
 	"golang.org/x/crypto/ssh"
@@ -77,7 +76,11 @@ type agent struct {
 	dir       string
 	armed     bool
 	mu        sync.Mutex
-	jobs      chan func()
+	tx        *sql.Tx
+	jobID     string
+	task      work
+	pending   map[string]work
+	wake      chan struct{}
 	stats     map[string]row
 	samples   [][]any
 	run       func(string, ...string) (string, error)
@@ -90,7 +93,13 @@ var uidRE = regexp.MustCompile("^[a-f0-9]{32}$")
 var reserved = strings.Fields("daemon nobody bin sys sync sshd mail proxy backup games man news uucp lp irc list gnats www systemd messagebus polkitd syslog uuidd tss tcpdump dnsmasq sssd sudo adm staff users operator admin")
 
 func (a *agent) query(q string, args ...any) []row {
-	rows, err := a.db.Query(q, args...)
+	var rows *sql.Rows
+	var err error
+	if a.tx != nil {
+		rows, err = a.tx.Query(q, args...)
+	} else {
+		rows, err = a.db.Query(q, args...)
+	}
 	must(err)
 	defer rows.Close()
 	names, err := rows.Columns()
@@ -112,10 +121,19 @@ func (a *agent) query(q string, args ...any) []row {
 	must(rows.Err())
 	return result
 }
-func (a *agent) exec(q string, args ...any) { _, err := a.db.Exec(q, args...); must(err) }
-func (a *agent) log(msg string)             { a.exec("INSERT INTO log VALUES(unixepoch(),?)", msg) }
+func (a *agent) exec(q string, args ...any) {
+	if a.tx != nil {
+		_, err := a.tx.Exec(q, args...)
+		must(err)
+		return
+	}
+	_, err := a.db.Exec(q, args...)
+	must(err)
+}
+func (a *agent) log(msg string) { a.exec("INSERT INTO log VALUES(unixepoch(),?)", msg) }
 func (a *agent) stage(v row, status string) {
 	a.exec("UPDATE vm SET stage=? WHERE uid=?", status, v["uid"])
+	a.exec("UPDATE operations SET progress=? WHERE uid=? AND status='running'", status, v["uid"])
 	a.log(v.str("name") + " · " + status)
 }
 func newAgent(dir string, armed bool) *agent {
@@ -124,16 +142,14 @@ func newAgent(dir string, armed bool) *agent {
 	db, err := sql.Open("sqlite3", u.String()+"?_busy_timeout=5000")
 	must(err)
 	db.SetMaxOpenConns(1)
-	a := &agent{db: db, dir: dir, armed: armed, jobs: make(chan func(), 32), stats: map[string]row{}, samples: [][]any{}, run: incusCommand}
+	a := &agent{db: db, dir: dir, armed: armed, pending: map[string]work{}, wake: make(chan struct{}, 1), stats: map[string]row{}, samples: [][]any{}, run: incusCommand}
 	a.available = a.capacity
-	a.exec(`CREATE TABLE IF NOT EXISTS vm(name TEXT PRIMARY KEY,uid TEXT UNIQUE,cpu INT,ram INT,disk INT,image TEXT,key TEXT,created INT,stage TEXT,node TEXT DEFAULT '',dns TEXT DEFAULT '',ip TEXT DEFAULT '',online INT DEFAULT 0,snaps TEXT DEFAULT '[]',extra INT DEFAULT 0,scheduled INT DEFAULT 0,last INT DEFAULT 0,folder TEXT DEFAULT 'default',retention INT DEFAULT 0,failure TEXT DEFAULT '',username TEXT DEFAULT 'clouduser',password_login INT DEFAULT 0);
- CREATE TABLE IF NOT EXISTS archives(file TEXT PRIMARY KEY,uid TEXT NOT NULL,created INTEGER NOT NULL,location TEXT NOT NULL,bytes INTEGER NOT NULL,scheduled INTEGER NOT NULL,meta TEXT NOT NULL,sha TEXT NOT NULL);
- CREATE TABLE IF NOT EXISTS volumes(uid TEXT,name TEXT PRIMARY KEY,gb INT);
- CREATE TABLE IF NOT EXISTS keys(name TEXT PRIMARY KEY,public TEXT);
- CREATE TABLE IF NOT EXISTS log(at INT,event TEXT);`)
-	a.query("SELECT username,password_login,folder,retention,failure FROM vm LIMIT 0")
+	if err := migrate(db, dir, true); err != nil {
+		db.Close()
+		panic(refusal(err.Error()))
+	}
 	if armed {
-		a.exec("UPDATE vm SET stage='Interrupted – review' WHERE stage NOT IN ('Ready','Failed') AND stage NOT LIKE '%review%'")
+		a.interruptJobs()
 	}
 	return a
 }
@@ -172,7 +188,7 @@ func (a *agent) state() row {
 	host["samples"] = slices.Clone(a.samples)
 	host["half_cpu"] = quotaReady()
 	files, archives := a.inventory()
-	return row{"guest_tailscale": guestRemote(), "vms": vms, "host": host, "images": images, "events": a.query("SELECT * FROM log ORDER BY rowid DESC LIMIT 100"), "keys": a.query("SELECT name FROM keys"), "archives": archives, "backups": files, "enabled": a.armed}
+	return row{"operations": a.query("SELECT * FROM operations ORDER BY status IN ('queued','running') DESC,rowid DESC LIMIT 100"), "guest_tailscale": guestRemote(), "vms": vms, "host": host, "images": images, "events": a.query("SELECT * FROM log ORDER BY rowid DESC LIMIT 100"), "keys": a.query("SELECT name FROM keys"), "archives": archives, "backups": files, "enabled": a.armed}
 }
 func (a *agent) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer func() {
@@ -227,7 +243,21 @@ func (a *agent) insert(v row) {
 func (a *agent) request(path string, body row) string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	ensure(a.armed && len(a.jobs) < cap(a.jobs), "Host busy or disabled")
+	ensure(a.armed, "Host disabled")
+	if path != "/api/vm" && !strings.HasSuffix(path, "/clone") && (body["action"] == "cancel-job" || body["action"] == "check-job") {
+		uid := strings.TrimPrefix(path, "/api/vm/")
+		id := body.str("operation")
+		ensure(uidRE.MatchString(uid) && uidRE.MatchString(id), "Invalid operation")
+		if body["action"] == "cancel-job" {
+			a.cancel(uid, id)
+		} else {
+			a.reconcile(uid, id)
+		}
+		return uid
+	}
+	return a.submit(path, body, false)
+}
+func (a *agent) prepare(path string, body row, daily bool) string {
 	if path == "/api/vm" {
 		v := body.object("spec")
 		ensure(v != nil, "Missing specification")
@@ -261,12 +291,12 @@ func (a *agent) request(path string, body row) string {
 			a.exec("INSERT OR REPLACE INTO keys VALUES(?,?)", key, pub)
 		}
 		a.insert(vm)
-		a.jobs <- func() { a.provision(vm, pw, pub, "", false) }
+		a.enqueue(vm, "create", func(a *agent) { a.provision(vm, pw, pub, "", false) })
 		return vm.str("uid")
 	}
 	uid := strings.Split(path, "/")[3]
 	ensure((body.str("action") == "clone") == strings.HasSuffix(path, "/clone"), "Invalid route")
-	return a.action(uid, body, false)
+	return a.action(uid, body, daily)
 }
 func (a *agent) one(uid string) row {
 	rows := a.query("SELECT * FROM vm WHERE uid=?", uid)
@@ -299,14 +329,14 @@ func (a *agent) action(uid string, b row, daily bool) string {
 			child["node"] = ""
 			a.insert(child)
 			a.stage(v, "Cloning")
-			a.jobs <- func() {
+			a.enqueue(child, "clone", func(a *agent) {
 				defer a.stage(v, "Ready")
 				if guard(func() { a.owned(v, true) }) != nil {
 					a.stage(child, "Clone needs review")
 					return
 				}
 				a.provision(child, "", "", n, false)
-			}
+			})
 			return child.str("uid")
 		}
 	case "schedule", "export":
@@ -350,7 +380,7 @@ func (a *agent) action(uid string, b row, daily bool) string {
 		panic(refusal("Unknown operation"))
 	}
 	a.stage(v, op)
-	a.jobs <- func() { a.operate(v, b, daily) }
+	a.enqueue(v, op, func(a *agent) { a.operate(v, b, daily) })
 	return uid
 }
 func (a *agent) reserve(v row, gb int) {
@@ -438,13 +468,7 @@ func startAgent() {
 	if armed {
 		a.checkOwnership(instances())
 	}
-	go func() {
-		for job := range a.jobs {
-			if guard(job) != nil {
-				fmt.Fprintln(os.Stderr, "Operation interrupted. Review required.")
-			}
-		}
-	}()
+	go a.worker()
 	go a.monitor()
 	srv := http.Server{Handler: a, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32768}
 	must(srv.Serve(l))

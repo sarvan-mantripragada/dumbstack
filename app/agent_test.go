@@ -31,7 +31,7 @@ func TestNativePortal(t *testing.T) {
 		t.Fatal("missing hostname")
 	}
 	check(t, p, request("POST", "/api/vm", encode(exampleSpec("test-vm"))), 200)
-	(<-a.jobs)()
+	a.runNext()
 	w := check(t, p, request("GET", "/api/state", ""), 200)
 	if !strings.Contains(w.Body.String(), `"stage":"Failed"`) || strings.Contains(w.Body.String(), "test-only-example") {
 		t.Fatal("state")
@@ -48,7 +48,7 @@ func TestNativeReservations(t *testing.T) {
 		wg.Go(func() { guard(func() { a.request("/api/vm", row{"spec": exampleSpec(fmt.Sprintf("vm-%d", i))}) }) })
 	}
 	wg.Wait()
-	if len(a.reservations()) != 2 || len(a.jobs) != 2 {
+	if len(a.reservations()) != 2 || len(a.pending) != 2 {
 		t.Fatal("capacity")
 	}
 }
@@ -61,7 +61,7 @@ func TestNativeValidation(t *testing.T) {
 			t.Fatal(k)
 		}
 	}
-	if len(a.jobs) > 0 {
+	if len(a.pending) > 0 {
 		t.Fatal("invalid requests queued")
 	}
 	if strings.Contains(cloudData(exampleSpec("test-vm"), ""), "test-only-example") {
@@ -104,7 +104,7 @@ func TestOwnershipAndCleanup(t *testing.T) {
 		}
 		return "", errors.New("failed")
 	}
-	(<-a.jobs)()
+	a.runNext()
 	if deleted || a.one(uid)["stage"] != "Cleanup needs review" {
 		t.Fatal("unowned VM cleanup")
 	}
@@ -120,7 +120,7 @@ func TestNoPythonRuntime(t *testing.T) {
 func TestNativeSnapshotAndSchedule(t *testing.T) {
 	a := testAgent(t)
 	uid := a.request("/api/vm", row{"spec": exampleSpec("vm-01")})
-	<-a.jobs
+	a.runNext()
 	v := a.one(uid)
 	a.stage(v, "Ready")
 	a.stats[uid] = row{"status": "Stopped"}
@@ -136,7 +136,7 @@ func TestNativeSnapshotAndSchedule(t *testing.T) {
 	path := "/api/vm/" + uid
 	for _, op := range []string{"snapshot", "discard"} {
 		a.request(path, row{"action": op, "confirm": "vm-01", "target": "snap-01"})
-		(<-a.jobs)()
+		a.runNext()
 		v = a.one(uid)
 		if v["stage"] != "Ready" || (op == "snapshot") != (v.integer("extra") == 4) {
 			t.Fatal(op)
@@ -148,7 +148,7 @@ func TestNativeSnapshotAndSchedule(t *testing.T) {
 	}
 	schedule["confirm_retention"] = true
 	a.request(path, schedule)
-	(<-a.jobs)()
+	a.runNext()
 	if a.one(uid).integer("retention") != 3 {
 		t.Fatal("schedule")
 	}

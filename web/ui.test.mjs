@@ -234,6 +234,13 @@ try {
     await page.getByRole("button", { name: "Copy credentials" }).nth(index).click();
     assert.equal(await page.evaluate(() => window.copied), "ssh clouduser@192.0.2.13");
   };
+  state.operations = [{id:"a".repeat(32),uid:vms[0].uid,name:"web-01",kind:"stop",created:Date.now() / 1000,status:"queued"}];
+  await show("operations");
+  await page.reload();
+  await button("Cancel request").click();
+  await page.waitForTimeout(250);
+  assert.deepEqual(posts.pop(),{action:"cancel-job",operation:"a".repeat(32)});
+  await show("instances");
   await checkSSH(1);
   await show("instance/" + vms[1].uid);
   await checkSSH(0);
@@ -421,7 +428,7 @@ try {
   await page.getByRole("dialog").waitFor();
   await button("Cancel").click();
   await snap("settings");
-  assert.equal(await page.locator(".desktop nav button").count(), 7);
+  assert.equal(await page.locator(".desktop nav button").count(), 8);
   assert.equal(
     await page.locator(".desktop nav [aria-current]").innerText(),
     "Settings",
@@ -437,6 +444,7 @@ try {
       "dashboard",
       "ssh-keys",
       "activity",
+      "operations",
       "backups",
       "create-instance",
       "instances",

@@ -2065,3 +2065,26 @@ nav button[aria-current]::before {
   font-weight: 450;
   line-height: 1.5;
 }
+
+.operation-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 0;
+  overflow-wrap: anywhere;
+}
+.operation-row + .operation-row { border-top: 1px solid var(--line); }
+.operation-row small { display: block; }
+.operation-row a { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 680px) {
+  .operation-row { grid-template-columns: 1fr; gap: .5rem; }
+}
+.operation-row strong {
+  font-size: 1rem;
+  text-transform: capitalize;
+}
+.operation-row small:empty { display: none; }
+.operation-row small { margin-top: .25rem; }
+.operation-row:first-child { padding-top: 0; }
+.operation-row:last-child { padding-bottom: 0; }

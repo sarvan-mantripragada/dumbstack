@@ -24,6 +24,17 @@ export type VM = {
   retention?: number;
 };
 export type State = {
+  operations?: {
+    id: string;
+    uid: string;
+    name: string;
+    kind: string;
+    status: string;
+    created: number;
+    progress: string;
+    error: string;
+    recovery: string;
+  }[];
   vms: VM[];
   images: Record<string, string>;
   keys: { name: string }[];

@@ -263,7 +263,7 @@ func (a *agent) recoverVM(uid string, b row) string {
 		a.insert(v)
 	}
 	a.stage(v, "Restoring backup")
-	a.jobs <- func() {
+	a.enqueue(v, b.str("action"), func(a *agent) {
 		defer func() {
 			if recover() != nil {
 				a.stage(v, "Restore needs review")
@@ -300,6 +300,6 @@ func (a *agent) recoverVM(uid string, b row) string {
 		if original {
 			a.stage(v, "Ready")
 		}
-	}
+	})
 	return uid
 }

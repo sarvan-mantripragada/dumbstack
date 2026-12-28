@@ -115,3 +115,17 @@ func updateHost(manualSum string) {
 	fmt.Println("  This restarts Dumbstack services. Wait for VM operations to finish.")
 	updateNative(data)
 }
+
+// Leave headroom for filesystem metadata when staging the replacement executable.
+func checkSpace(path string, required uint64) {
+	var fs syscall.Statfs_t
+	ensure(syscall.Statfs(path, &fs) == nil, "Cannot check installation filesystem")
+	ensure(hasSpace(fs, required), "Insufficient free space to stage Dumbstack")
+}
+func hasSpace(fs syscall.Statfs_t, required uint64) bool {
+	if fs.Bsize <= 0 {
+		return false
+	}
+	block := uint64(fs.Bsize)
+	return fs.Bavail > (required+(1<<20))/block
+}

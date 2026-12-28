@@ -50,7 +50,7 @@ func command(args []string, out io.Writer) (serve bool, code int) {
 		case "help", "--help", "-h":
 			io.WriteString(out, "sudo dumbstack refresh-uplinks    Add active physical adapters for Local VM traffic.\n")
 			io.WriteString(out, "sudo dumbstack status | start | stop | restart | reinstall | uninstall    Manage the installed application.\n")
-			io.WriteString(out, "dumbstack mesh --help    Private device pairing.\ndumbstack serve    Start the portal with its systemd configuration and VM helper.\ndumbstack install [--plan]    Run setup or review packages.\ndumbstack-tailscale install --console    Use Tailscale only for the dashboard.\ndumbstack doctor    Inspect local installation and KVM without changes.\ndumbstack check-host    Read-only helper compatibility check.\ndumbstack agent | quota    Managed services.\nsudo dumbstack update    Install the latest stable release.\ndumbstack update --check    Check for updates without installing.\nsudo ./dumbstack-EDITION update SHA256    Apply a verified local release.\n")
+			io.WriteString(out, "dumbstack mesh --help    Private device pairing.\ndumbstack serve    Start the portal with its systemd configuration and VM helper.\ndumbstack install [--plan]    Run setup or review packages.\ndumbstack-tailscale install --console    Use Tailscale only for the dashboard.\ndumbstack doctor [--json]    Review local diagnostics without uploading them.\ndumbstack check-host    Read-only helper compatibility check.\ndumbstack agent | quota    Managed services.\nsudo dumbstack update    Install the latest stable release.\ndumbstack update --check    Check for updates without installing.\nsudo ./dumbstack-EDITION update SHA256    Apply a verified local release.\n")
 			return false, 0
 		}
 	}
@@ -76,6 +76,9 @@ func main() {
 	}
 	p, err := configure()
 	if err != nil {
+		if errors.Is(err, errSchema) {
+			log.Fatal(err)
+		}
 		log.Fatal("Cannot initialize portal. Check service configuration, credentials and state directory.")
 	}
 	defer p.db.Close()
@@ -127,7 +130,7 @@ func configure() (*portal, error) {
 		return nil, err
 	}
 	p.db.SetMaxOpenConns(1)
-	_, err = p.db.Exec("CREATE TABLE IF NOT EXISTS keys(name TEXT PRIMARY KEY,public TEXT); CREATE TABLE IF NOT EXISTS log(at INT,event TEXT)")
+	err = migrate(p.db, dir, false)
 	if err != nil {
 		p.db.Close()
 		return nil, err

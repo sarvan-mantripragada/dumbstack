@@ -14,6 +14,7 @@ func reinstall() {
 	defer marker.Close()
 	ensure(syscall.Flock(int(marker.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) == nil, "Another reinstall is running")
 	origin := installedOrigin("/")
+	checkSpace(installDir, 64<<20)
 	hardware()
 	system("systemctl", "is-active", "dumbstack-guard.service")
 	system("incus", "project", "show", "dumbstack")

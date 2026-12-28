@@ -42,7 +42,7 @@ func nativeCommand(args []string) bool {
 			selectedLAN = ip.String()
 			args = args[:2]
 		}
-		ensure(len(args) == 1 || len(args) == 2 && (mode == "setup-host" || mode == "dependencies" && args[1] == "--apply" || mode == "install" && (args[1] == "--lan" || args[1] == "--remote" || args[1] == "--console" || args[1] == "--plan" || args[1] == "--local") || mode == "update"), "Invalid arguments")
+		ensure(len(args) == 1 || len(args) == 2 && (mode == "doctor" && args[1] == "--json" || mode == "setup-host" || mode == "dependencies" && args[1] == "--apply" || mode == "install" && (args[1] == "--lan" || args[1] == "--remote" || args[1] == "--console" || args[1] == "--plan" || args[1] == "--local") || mode == "update"), "Invalid arguments")
 		switch mode {
 		case "refresh-uplinks":
 			requireRoot()
@@ -54,23 +54,7 @@ func nativeCommand(args []string) bool {
 			ensure(os.Geteuid() == 0, "Run sudo dumbstack "+mode)
 			manage("/", mode, system)
 		case "doctor":
-			if _, err := os.Stat("/dev/kvm"); err == nil {
-				fmt.Println("KVM            Detected")
-			} else {
-				fmt.Println("KVM            Unavailable")
-			}
-			if _, err := os.Lstat(installDir + "/native"); err == nil {
-				fmt.Println("Installation   Native installation detected. Do not run fresh setup.")
-			} else if _, err := os.Lstat(installDir); err == nil {
-				fmt.Println("Installation   Legacy or incomplete installation. Migration required. Keep existing files.")
-			} else {
-				fmt.Println("Installation   No managed directory detected")
-			}
-			for _, unit := range []string{"dumbstack.service", "dumbstack-agent.service"} {
-				if _, err := commandOutput(4, "", "systemctl", "is-active", unit); err == nil {
-					fmt.Println(unit, "active")
-				}
-			}
+			doctor(len(args) == 2)
 		case "setup-host":
 			ensure(len(args) == 2, "Missing setup choice")
 			localSetup(args[1])
@@ -244,6 +228,7 @@ func installFresh(access string) {
 	progress := setupProgress{out: os.Stdout, live: term.IsTerminal(1) && os.Getenv("TERM") != "dumb"}
 	defer progress.finish()
 	progress.step("Checking host")
+	checkSpace("/opt", 64<<20)
 	absent(commandPath)
 	hardware()
 	for _, p := range []string{installDir, "/etc/dumbstack", "/etc/dumbstack-guard.nft", "/var/lib/dumbstack", "/var/lib/dumbstack-helper", "/sys/class/net/dumbstack0", "/run/dumbstack-helper.sock"} {
@@ -387,6 +372,7 @@ func verifyServices() {
 	}
 }
 func updateNative(data []byte) {
+	checkSpace(installDir, uint64(len(data)))
 	if target, err := os.Readlink(commandPath); err != nil || target != binary {
 		absent(commandPath)
 	}

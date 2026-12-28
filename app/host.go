@@ -208,11 +208,10 @@ func (a *agent) observe(item row) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.stats[id] = info
-	if v.integer("scheduled") == 1 && now-int64(v.integer("last")) >= 86400 && len(a.jobs) < cap(a.jobs) {
+	if v.integer("scheduled") == 1 && now-int64(v.integer("last")) >= 86400 && len(a.pending) < 32 {
 		current := a.one(id)
 		if current.integer("scheduled") == 1 && current["stage"] == "Ready" {
-			a.action(id, row{"action": "export", "confirm": v["name"]}, true)
-			a.exec("UPDATE vm SET last=? WHERE uid=?", now, id)
+			a.submit("/api/vm/"+id, row{"action": "export", "confirm": v["name"]}, true)
 		}
 	}
 }

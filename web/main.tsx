@@ -1,3 +1,4 @@
+import { Operations } from "./operations";
 import { Backups } from "./backups";
 import { ActivityLog } from "./activity";
 import { Hosts, laptop, hostName, hostQuery } from "./hosts";
@@ -7,6 +8,7 @@ import { createRoot } from "react-dom/client";
 import { DropdownMenu as Menu, Dialog } from "radix-ui";
 import {
   Search,
+  ListChecks,
   Eye,
   EyeOff,
   ChartColumn,
@@ -77,6 +79,7 @@ const pages = [
   "Backups",
   "Activity",
   "Settings",
+  "Operations",
 ];
 const icons = [
   ChartColumn,
@@ -86,6 +89,7 @@ const icons = [
   Archive,
   Activity,
   Settings,
+  ListChecks,
 ];
 const route = () => location.hash.slice(1).split("/");
 const command = (v: VM) => "ssh " + v.username + "@" + v.ip;
@@ -137,7 +141,7 @@ function App() {
     serial = useRef(0);
   const page =
     path[0] === "instance"
-      ? 7
+      ? 8
       : Math.max(
           0,
           pages.findIndex((x) => x.toLowerCase().replace(" ", "-") === path[0]),
@@ -179,7 +183,7 @@ function App() {
   function go(i: number, v?: VM) {
     open(false);
     location.hash =
-      i === 7 ? "instance/" + v!.uid : pages[i].toLowerCase().replace(" ", "-");
+      i === 8 ? "instance/" + v!.uid : pages[i].toLowerCase().replace(" ", "-");
   }
   function change(x: string) {
     theme(x);
@@ -341,7 +345,7 @@ function App() {
         url === "vm" ||
         (data as { action?: string }).action === "recover-new"
       )
-        go(7, { uid: result } as VM);
+        go(8, { uid: result } as VM);
       else if (next !== undefined) go(next);
     } catch (e) {
       warn((e as Error).message);
@@ -356,10 +360,10 @@ function App() {
       return;
     }
     if (a === "console") {
-      if (page === 7) toggle(!terminal);
+      if (page === 8) toggle(!terminal);
       else {
         opening.current = true;
-        go(7, x);
+        go(8, x);
       }
       return;
     }
@@ -453,7 +457,7 @@ function App() {
           return (
             <button
               key={p}
-              aria-current={(page === 7 ? 1 : page) === i ? "page" : undefined}
+              aria-current={(page === 8 ? 1 : page) === i ? "page" : undefined}
               onClick={() => go(i)}
             >
               <I />
@@ -489,7 +493,7 @@ function App() {
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Content className="popup" align="end" sideOffset={6}>
-            <Menu.Item onSelect={() => go(7, x)}>
+            <Menu.Item onSelect={() => go(8, x)}>
               <Server />
               View details
             </Menu.Item>
@@ -558,14 +562,14 @@ function App() {
       <main>
         <header className="page-head">
           <div className="page-title">
-            {page === 7 && (
+            {page === 8 && (
               <button onClick={() => go(1)} className="link">
                 <ChevronLeft />
                 Instances
               </button>
             )}
             <h1>
-              {page === 7
+              {page === 8
                 ? v?.name || "Instance details"
                 : page === 2
                   ? "Create Instance"
@@ -629,7 +633,7 @@ function App() {
                       <button
                         className="row w-full"
                         key={x.uid}
-                        onClick={() => go(7, x)}
+                        onClick={() => go(8, x)}
                       >
                         <Server />
                         {x.name}
@@ -670,7 +674,7 @@ function App() {
               )}
               {matches.map((x) => (
                 <section className="instance" key={x.uid}>
-                  <button className="vmname" onClick={() => go(7, x)}>
+                  <button className="vmname" onClick={() => go(8, x)}>
                     <i className="slate">
                       <Server />
                     </i>
@@ -708,7 +712,7 @@ function App() {
                     {x.username && x.stage !== "Failed" && (x.ip || x.stage === "Ready") ? (
                       credentialsButton(x)
                     ) : (
-                      <Button variant="outline" onClick={() => go(7, x)}>
+                      <Button variant="outline" onClick={() => go(8, x)}>
                         View details
                       </Button>
                     )}
@@ -773,7 +777,8 @@ function App() {
               }}
             />
           )}
-          {page === 7 &&
+          {page === 7 && <Operations state={state} busy={busy} send={submit} />}
+          {page === 8 &&
             (!v ? (
               <section>
                 Instance unavailable.{" "}
