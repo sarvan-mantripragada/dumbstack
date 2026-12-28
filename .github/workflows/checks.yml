@@ -1,0 +1,45 @@
+name: Verify Dumbstack
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Check formatting
+        run: |
+          files=$(gofmt -l app web/assets.go install)
+          if [ -n "$files" ]; then echo "$files"; exit 1; fi
+      - run: npm ci --prefix web
+      - name: Build dashboard, test Go and compile all editions
+        run: bash build.sh
+      - run: go vet ./...
+      - run: go test -race -timeout 180s ./...
+      - run: npm test --prefix web
+      - name: Verify local artifacts
+        working-directory: dist
+        run: sha256sum -c SHA256SUMS
+      - name: Scan Go dependencies
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
+          govulncheck ./...
+      - name: Check frontend dependencies
+        run: npm audit --prefix web --audit-level=high

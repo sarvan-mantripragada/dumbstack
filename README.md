@@ -76,3 +76,7 @@ Updates restart services. If checks fail, Dumbstack attempts to restore the prev
 ## Project
 
 [Go backend](app) · [React dashboard](web) · [Build and test](docs/NATIVE.md#build-and-test) · [Headscale pairing](docs/PAIRING.md) · [MIT license](LICENSE)
+
+## Development
+
+See the [roadmap](ROADMAP.md), [test instructions](docs/NATIVE.md#build-and-test) and [schema upgrade rehearsal](docs/UPGRADE.md). The development branch includes unreleased changes.
