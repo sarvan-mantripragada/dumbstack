@@ -8,6 +8,7 @@ Dumbstack is a Linux x86-64 preview. Use a spare host for testing.
 
 - Go tests cover resource reservations, guest access, backups and pairing.
 - Browser tests cover login, VM controls and responsive layouts.
+- Clipboard tests verify SSH commands and console usernames in the instance list and detail view.
 - All three release binaries passed checksum and read-only package checks.
 - Loopback tests covered LAN TLS, subnet filtering and device revocation with Headscale 0.29.9.
 - Update tests cover edition selection, version checks and checksum rejection.

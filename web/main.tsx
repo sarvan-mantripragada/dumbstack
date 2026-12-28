@@ -379,16 +379,16 @@ function App() {
       warn("Clipboard unavailable. Select and copy the text instead.");
     }
   }
-  function sshButton(vm: VM) {
-    const ssh = command(vm);
+  function credentialsButton(vm: VM) {
+    const value = vm.ip ? command(vm) : vm.username;
     return (
       <Button
         className="copy"
-        title={ssh}
-        onClick={() => copy(ssh, "SSH command copied")}
+        title={vm.ip ? value : "Copy console username"}
+        onClick={() => copy(value, vm.ip ? "SSH command copied" : "Console username copied")}
       >
         <Copy aria-hidden="true" />
-        Copy SSH credentials
+        Copy credentials
       </Button>
     );
   }
@@ -705,8 +705,8 @@ function App() {
                     )}
                   </div>
                   <div className="vmtools">
-                    {x.ip ? (
-                      sshButton(x)
+                    {x.username && x.stage !== "Failed" && (x.ip || x.stage === "Ready") ? (
+                      credentialsButton(x)
                     ) : (
                       <Button variant="outline" onClick={() => go(7, x)}>
                         View details
@@ -816,6 +816,13 @@ function App() {
                     </span>
                   </div>
                   <Progress v={v} remote={state.guest_tailscale !== false} />
+                  {!v.ip && v.stage === "Ready" && v.username && (
+                    <div className="row">
+                      <Terminal />
+                      <code>{v.username}</code>
+                      {credentialsButton(v)}
+                    </div>
+                  )}
                   {v.ip && (
                     <>
                       <div className="row">
@@ -830,7 +837,7 @@ function App() {
                       <div className="row">
                         <Terminal />
                         <code>{command(v)}</code>
-                        {sshButton(v)}
+                        {credentialsButton(v)}
                       </div>
                     </>
                   )}

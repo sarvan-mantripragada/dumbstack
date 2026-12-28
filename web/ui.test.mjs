@@ -231,12 +231,28 @@ try {
     await page.evaluate(() => {
       navigator.clipboard.writeText = async (text) => { window.copied = text; };
     });
-    await page.getByRole("button", { name: "Copy SSH credentials" }).nth(index).click();
+    await page.getByRole("button", { name: "Copy credentials" }).nth(index).click();
     assert.equal(await page.evaluate(() => window.copied), "ssh clouduser@192.0.2.13");
   };
   await checkSSH(1);
   await show("instance/" + vms[1].uid);
   await checkSSH(0);
+  const remoteVMs = state.vms;
+  state.guest_tailscale = false;
+  state.vms = [{ ...vms[0], ip: "", username: "root" }];
+  for (const route of ["instances", "instance/" + vms[0].uid]) {
+    await show(route);
+    await page.reload();
+    await page.evaluate(() => {
+      window.copied = null;
+      navigator.clipboard.writeText = async (text) => { window.copied = text; };
+    });
+    await button("Copy credentials").click();
+    assert.equal(await page.evaluate(() => window.copied), "root");
+  }
+  delete state.guest_tailscale;
+  state.vms = remoteVMs;
+  await page.reload();
   await show("instances");
   await button("Actions for web-01").click();
   await page.getByRole("menuitem", { name: "Delete instance" }).click();
