@@ -1,8 +1,8 @@
 {
-  "version": "0.5.4",
+  "version": "0.6.0",
   "sha256": {
-    "dumbstack-local": "bad47341ec5f0313b42496587e655822a8ee2cefa25bfcdfb286a3da0c98a632",
-    "dumbstack-lan": "86777e622683754243e00cbeb77b80d622c79ff6bc75be2a461690fc0e4805e3",
-    "dumbstack-tailscale": "5560cf5a350114342b84a8f82e8dd1bb967fc94318228dd07e0f64999343f8cc"
+    "dumbstack-local": "e176f6dd323bc9d15fc8d37edd81042a16039d591ae235529eb12d1c2bc84015",
+    "dumbstack-lan": "5550cb9ae6774c181f3266fa03e919ed5223fec06a3a4aaee8d1fa82357bc818",
+    "dumbstack-tailscale": "759cef3b054983d6bdaaf30cce868636a49ac5893bf10d55e63c5939680427ed"
   }
 }

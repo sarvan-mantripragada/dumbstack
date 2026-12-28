@@ -1,6 +1,6 @@
 # Schema 1 upgrade rehearsal
 
-This describes the development branch. Use disposable copies on a Linux test host. No release or real host upgrade has been validated.
+This guide covers v0.6.0. Use disposable copies on a Linux test host. Real-host upgrades have not been validated.
 
 ## Before upgrading
 

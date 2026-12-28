@@ -79,4 +79,4 @@ Updates restart services. If checks fail, Dumbstack attempts to restore the prev
 
 ## Development
 
-See the [roadmap](ROADMAP.md), [test instructions](docs/NATIVE.md#build-and-test) and [schema upgrade rehearsal](docs/UPGRADE.md). The development branch includes unreleased changes.
+See the [roadmap](ROADMAP.md), [test instructions](docs/NATIVE.md#build-and-test) and [schema upgrade rehearsal](docs/UPGRADE.md). Real-host upgrade validation is pending.
