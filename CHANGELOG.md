@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.6.2 · December 29, 2026
+
+Debian and Ubuntu guests now skip APT when the required packages are installed. Otherwise, setup downloads only missing packages and their dependencies over IPv4. Separate progress steps identify package, serial console, SSH and Tailscale failures. Alpine setup also reports more specific steps.
+
 ## v0.6.1 · December 29, 2026
 
 - Redesign the seven main app pages with compact resource charts, instance updates and responsive navigation.
