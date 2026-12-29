@@ -230,29 +230,23 @@ func (a *agent) setupGuest(v row, pw string, clone bool, stage func(string)) {
 		guest("cloud-init", "status", "--wait")
 	}
 	ensure(guest("cat", "/run/dumbstack-cloud-init") == "configured", "Missing marker")
-	if guestRemote() {
-		stage("Installing SSH and Tailscale")
-	} else {
-		stage("Installing SSH")
-	}
 	if alpine {
+		stage("Checking Alpine repositories")
 		guest("sh", "-ec", script("alpine-repo"), "sh", u)
 		pkgs := []string{"apk", "add", "--no-cache", "openssh", "openssh-server", "sudo", "agetty", "nftables", "shadow"}
 		if guestRemote() {
 			pkgs = append(pkgs, "tailscale", "tailscale-openrc")
 		}
+		stage("Installing Alpine packages")
 		guest(pkgs...)
 		mode := "password"
 		if !passwordMode(v) {
 			mode = "key"
 		}
+		stage("Starting Alpine services")
 		guest("sh", "-ec", script("alpine-setup"), "sh", u, mode, strconv.FormatBool(guestRemote()))
 	} else {
-		setup := aptSetup
-		if guestRemote() {
-			setup += aptRemote
-		}
-		guest("sh", "-ec", setup)
+		setupDebianGuest(guest, stage, guestRemote(), u != "root")
 	}
 	stage("Checking SSH security settings")
 	if !validPolicy(guest("/usr/sbin/sshd", "-T"), false, false) {
@@ -270,6 +264,7 @@ func (a *agent) setupGuest(v row, pw string, clone bool, stage func(string)) {
 		id, err := strconv.Atoi(guest("id", "-u", u))
 		must(err)
 		ensure((u == "root" && id == 0) || (u != "root" && id >= 1000), "System user")
+		stage("Setting guest password")
 		a.guest(n, u+":"+pw+"\n", "chpasswd")
 		if !guestRemote() {
 			return
@@ -308,14 +303,51 @@ func validPolicy(raw string, allowed, root bool) bool {
 	return lines["passwordauthentication "+yes(allowed)] && lines["permitrootlogin "+yes(root)] && lines["kbdinteractiveauthentication no"] && (!root || lines["authenticationmethods password"] && lines["pubkeyauthentication no"])
 }
 
-const aptSetup = `export DEBIAN_FRONTEND=noninteractive
-apt-get -o Acquire::Retries=3 -o DPkg::Lock::Timeout=120 -o APT::Update::Error-Mode=any update
-apt-get -o Acquire::Retries=3 -o DPkg::Lock::Timeout=120 install -y --no-remove openssh-server curl ca-certificates sudo cloud-guest-utils
-systemctl daemon-reload
-systemctl enable --now serial-getty@ttyS0.service ssh
-systemctl restart serial-getty@ttyS0.service ssh
- systemctl is-active ssh
-systemctl is-active serial-getty@ttyS0`
+// Keep package names host-controlled. A ready cloud image should boot even
+// when its package mirror is unavailable. Never log guest command output.
+func setupDebianGuest(guest func(...string) string, stage func(string), remote, needSudo bool) {
+	stage("Checking guest packages")
+	required := []string{"openssh-server"}
+	if needSudo {
+		required = append(required, "sudo")
+	}
+	if remote {
+		required = append(required, "curl", "ca-certificates")
+	}
+	missing := strings.Fields(guest(append([]string{"sh", "-ec", missingPackages, "sh"}, required...)...))
+	for _, pkg := range missing {
+		ensure(slices.Contains(required, pkg), "Unexpected guest package")
+	}
+	if len(missing) > 0 {
+		stage("Updating guest package lists")
+		apt := []string{"env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "-o", "Acquire::ForceIPv4=true", "-o", "Acquire::Retries=3", "-o", "DPkg::Lock::Timeout=120", "-o", "Acquire::Languages=none"}
+		guest(append(apt, "-o", "APT::Update::Error-Mode=any", "update")...)
+		stage("Installing " + strings.Join(missing, ", "))
+		guest(append(append(apt, "install", "-y", "--no-remove", "--no-install-recommends"), missing...)...)
+	}
+	stage("Starting serial console")
+	guest("systemctl", "daemon-reload")
+	guest("systemctl", "enable", "serial-getty@ttyS0.service")
+	guest("systemctl", "restart", "serial-getty@ttyS0.service")
+	guest("systemctl", "is-active", "serial-getty@ttyS0.service")
+	stage("Starting SSH")
+	guest("ssh-keygen", "-A")
+	guest("systemctl", "enable", "ssh.service")
+	guest("systemctl", "restart", "ssh.service")
+	guest("systemctl", "is-active", "ssh.service")
+	if remote {
+		stage("Installing Tailscale")
+		guest("sh", "-ec", aptRemote)
+	}
+}
+
+const missingPackages = `for pkg do
+  status=$(dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null) || status=
+  case "$status" in
+    *" ok installed") ;;
+    *) echo "$pkg" ;;
+  esac
+done`
 const aptRemote = `
 curl -fsSL --retry 3 --retry-all-errors --connect-timeout 15 https://tailscale.com/install.sh -o /run/ts-install
 sh /run/ts-install

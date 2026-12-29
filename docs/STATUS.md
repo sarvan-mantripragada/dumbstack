@@ -7,6 +7,7 @@ Dumbstack is a Linux x86-64 preview. Use a spare host for testing.
 - Local web interface tests exercise loopback listeners. Adapter tests cover adding a second route and refusing customized guard files.
 
 - Go tests cover resource reservations, guest access, backups and pairing.
+- Guest setup tests cover missing packages, skipping APT on prepared Debian and Ubuntu images, and identifying failed setup steps. A live Debian 13 retry on a dual-adapter host is pending.
 - Browser tests cover login, VM controls, responsive layouts, local dashboard empty states and failed-instance filtering.
 - Clipboard tests verify SSH commands and console usernames in the instance list and detail view.
 - All three release binaries passed checksum and read-only package checks.

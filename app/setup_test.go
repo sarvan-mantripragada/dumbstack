@@ -24,8 +24,10 @@ func TestSetupAccess(t *testing.T) {
 					return "configured", nil
 				case strings.Contains(cmd, "/usr/sbin/sshd -T"):
 					return "passwordauthentication no\npermitrootlogin no\nkbdinteractiveauthentication no", nil
-				case strings.Contains(cmd, "apk add") || strings.Contains(cmd, "apt-get"):
-					installer = cmd
+				case strings.Contains(cmd, "dpkg-query"):
+					return "openssh-server", nil
+				case strings.Contains(cmd, "apk add") || strings.Contains(cmd, "apt-get") || strings.Contains(cmd, "tailscale.com/install.sh"):
+					installer += cmd
 				}
 				return "", nil
 			}
@@ -82,6 +84,65 @@ func TestSetupProgress(t *testing.T) {
 		}
 		if got := out.String(); got != "  Setting up > Checking host"+sep+"  Setting up > Starting services\n" {
 			t.Fatalf("%q", got)
+		}
+	}
+}
+
+func TestDebianGuestStages(t *testing.T) {
+	for _, missing := range []string{"", "openssh-server", "sudo", "openssh-server\nsudo"} {
+		var calls []string
+		step := ""
+		setupDebianGuest(func(args ...string) string {
+			cmd := strings.Join(args, " ")
+			if strings.Contains(cmd, "dpkg-query") {
+				return missing
+			}
+			calls = append(calls, step+" "+cmd)
+			return ""
+		}, func(s string) { step = s }, false, true)
+		log := strings.Join(calls, "\n")
+		if strings.Contains(log, "apt-get") != (missing != "") || strings.Contains(log, "tailscale") || !strings.Contains(log, "Starting SSH systemctl is-active ssh.service") || !strings.Contains(log, "Starting serial console systemctl is-active serial-getty@ttyS0.service") {
+			t.Fatal(log)
+		}
+		if missing != "" && (!strings.Contains(log, "--no-install-recommends "+strings.Join(strings.Fields(missing), " ")) || !strings.Contains(log, "Acquire::ForceIPv4=true")) {
+			t.Fatal(log)
+		}
+	}
+}
+
+func TestGuestPackageProbe(t *testing.T) {
+	// Run the guest shell loop without contacting a package mirror.
+	query := `dpkg-query() {
+ case "$3" in
+ openssh-server) echo 'install ok installed';;
+ sudo) echo 'deinstall ok config-files';;
+ curl) return 1;;
+ ca-certificates) echo 'hold ok installed';;
+ esac
+ }
+ `
+	got, err := commandOutput(5, "", "sh", "-ec", query+missingPackages, "sh", "openssh-server", "sudo", "curl", "ca-certificates")
+	if err != nil || got != "sudo\ncurl" {
+		t.Fatalf("missing packages %q, error %v", got, err)
+	}
+}
+
+func TestGuestSetupStopsAtFailure(t *testing.T) {
+	for _, want := range []string{"Updating guest package lists", "Installing openssh-server", "Starting serial console", "Starting SSH", "Installing Tailscale"} {
+		step := ""
+		failure := guard(func() {
+			setupDebianGuest(func(args ...string) string {
+				if step == want {
+					panic(refusal("failed"))
+				}
+				if step == "Checking guest packages" {
+					return "openssh-server"
+				}
+				return ""
+			}, func(s string) { step = s }, true, true)
+		})
+		if failure == nil || step != want {
+			t.Fatalf("failure at %q, expected %q", step, want)
 		}
 	}
 }
