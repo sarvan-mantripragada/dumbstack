@@ -1,6 +1,6 @@
 # Dumbstack
 
-Run KVM virtual machines on a Linux laptop or server. Use the web dashboard to create VMs, open a console, take snapshots and schedule backups.
+Dumbstack is a lightweight, open-source VM service for Linux laptops and servers. It uses KVM to run virtual machines. Use the web interface to create VMs, open a console, take snapshots and schedule backups.
 
 [Setup guide](docs/NATIVE.md) · [Host changes](INSTALL.md) · [Downloads](https://github.com/sarvan-mantripragada/dumbstack/releases/latest) · [Known limits](docs/STATUS.md)
 
@@ -40,18 +40,18 @@ Run these commands on the VM host. Let VM operations finish before interrupting 
 
 | Command | Effect |
 | --- | --- |
-| `sudo dumbstack status` | Show the dashboard URL and service states |
+| `sudo dumbstack status` | Show the web interface URL and service states |
 | `dumbstack update --check` | Check for a newer stable release without installing it |
 | `sudo dumbstack refresh-uplinks` | [Add connected adapters](docs/NATIVE.md#wi-fi-and-ethernet) for Local VM traffic |
 | `sudo dumbstack update` | Update the installed edition and restart services |
 | `sudo dumbstack doctor` | Check KVM and the installation |
-| `sudo dumbstack start` | Start the dashboard and VM helper |
-| `sudo dumbstack stop` | Stop the dashboard and helper. VMs, isolation and CPU limits stay active |
-| `sudo dumbstack restart` | Restart the dashboard, helper and socket |
+| `sudo dumbstack start` | Start the VM service and VM helper |
+| `sudo dumbstack stop` | Stop the VM service and helper. VMs, isolation and CPU limits stay active |
+| `sudo dumbstack restart` | Restart the VM service, helper and socket |
 | `sudo dumbstack reinstall` | Repair services using the installed executable |
 | `sudo dumbstack uninstall` | Immediately remove the app and CPU quota service. Keep VMs, backups, configuration and network isolation |
 
-On Tailscale, stopping or uninstalling removes the dashboard’s Serve route. Starting restores it. If the route has changed, review it before retrying. VM enrollment stays intact.
+On Tailscale, stopping or uninstalling removes the VM service’s Serve route. Starting restores it. If the route has changed, review it before retrying. VM enrollment stays intact.
 
 ### Reinstall
 
@@ -75,7 +75,7 @@ Updates restart services. If checks fail, Dumbstack attempts to restore the prev
 
 ## Project
 
-[Go backend](app) · [React dashboard](web) · [Build and test](docs/NATIVE.md#build-and-test) · [Headscale pairing](docs/PAIRING.md) · [MIT license](LICENSE)
+[Go backend](app) · [React web interface](web) · [Build and test](docs/NATIVE.md#build-and-test) · [Headscale pairing](docs/PAIRING.md) · [MIT license](LICENSE)
 
 ## Development
 

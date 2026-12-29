@@ -1,6 +1,6 @@
 # Optional Headscale pairing
 
-Pair a laptop with an existing server on the same private IPv4 LAN. The gateway uses a separate identity and leaves the system Tailscale login unchanged. Paired devices still need the dashboard password.
+Pair a laptop with an existing server on the same private IPv4 LAN. The gateway uses a separate identity and leaves the system Tailscale login unchanged. Paired devices still need the Dumbstack password.
 
 ## Requirements
 

@@ -20,10 +20,10 @@ grep "  $file$" SHA256SUMS | sha256sum -c - && chmod +x "$file" && "./$file" ins
 | `/etc/dumbstack/host` | Portal address and access configuration |
 | `/etc/dumbstack/uplink` | Network interface used for guest traffic |
 | `/etc/dumbstack-guard.nft` | [Guest isolation rules](install/dumbstack.nft) with host-specific settings |
-| `/var/lib/dumbstack/cloud.db` | Dashboard database, public keys and activity |
+| `/var/lib/dumbstack/cloud.db` | Portal database, public keys and activity |
 | `/var/lib/dumbstack-helper/cloud.db` | VM inventory, operations and backup metadata |
 | `/var/lib/dumbstack-helper/` | Local exports and configured `backups/<folder>/` directories when used |
-| `/run/dumbstack-helper.sock` | Runtime socket between the dashboard and VM helper |
+| `/run/dumbstack-helper.sock` | Runtime socket between the web portal and VM helper |
 | `/run/dumbstack-quota/ready` | Runtime CPU quota readiness marker |
 
 ## Access credentials
@@ -42,7 +42,7 @@ Systemd units live in `/etc/systemd/system/`. Credentials and dependencies vary 
 
 | Unit | Role |
 | --- | --- |
-| [dumbstack.service](install/systemd/dumbstack.service) | Dashboard and API |
+| [dumbstack.service](install/systemd/dumbstack.service) | Web interface and API |
 | [dumbstack-helper.service](install/systemd/dumbstack-helper.service) | Incus operations |
 | [dumbstack-helper.socket](install/systemd/dumbstack-helper.socket) | Local helper connection |
 | [dumbstack-guard.service](install/systemd/dumbstack-guard.service) | Network isolation |

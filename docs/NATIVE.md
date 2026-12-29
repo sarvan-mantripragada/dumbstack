@@ -14,11 +14,11 @@ For Local installs on v0.5.4 or later, connect both adapters and run `sudo dumbs
 
 ## Local only
 
-Open `http://localhost:8788` on the host. The dashboard binds to IPv4 and available IPv6 loopback addresses and checks the hostname. Use a trusted computer because other local software can reach loopback. Access guests through the browser console. Keep dashboard and guest ports private.
+Open `http://localhost:8788` on the host. The VM service binds to IPv4 and available IPv6 loopback addresses and checks the hostname. Use a trusted computer because other local software can reach loopback. Access guests through the browser console. Keep VM service and guest ports private.
 
 ## Private LAN
 
-1. Reserve a private IPv4 address on a physical interface with a /16 to /30 prefix. Setup fixes the address and subnet. If several addresses qualify, choose one at the dashboard network prompt. Keep that interface connected. The dashboard stays on that address even when the guest internet route changes.
+1. Reserve a private IPv4 address on a physical interface with a /16 to /30 prefix. Setup fixes the address and subnet. If several addresses qualify, choose one at the network address prompt. Keep that interface connected. The VM service stays on that address even when the guest internet route changes.
 2. Allow TCP 9443 only from that subnet on the selected interface. Keep port forwarding and reverse proxies disabled. LAN clients use the browser console for guests.
 3. Compare the full SHA-256 certificate fingerprint with the server terminal before signing in. **Stop if it differs.** The self-signed certificate expires after one year. Renewal and address changes are manual.
 
@@ -26,8 +26,8 @@ Open `http://localhost:8788` on the host. The dashboard binds to IPv4 and availa
 
 Sign in on the server with a personal Tailscale account. Enable MagicDNS and HTTPS. Setup requires an unused Serve configuration and no Funnel routes.
 
-- **Dashboard and guest access:** Review grants for `tag:dumbstack`. Scope an OAuth client to that tag with **Auth Keys Write** and **Devices Core Write**. Enter credentials only at the hidden prompts.
-- **Dashboard with console-only guests:** Run the verified binary on the server with `./dumbstack-tailscale install --console`. This skips guest enrollment and OAuth.
+- **VM service and guest access:** Review grants for `tag:dumbstack`. Scope an OAuth client to that tag with **Auth Keys Write** and **Devices Core Write**. Enter credentials only at the hidden prompts.
+- **VM service with console-only guests:** Run the verified binary on the server with `./dumbstack-tailscale install --console`. This skips guest enrollment and OAuth.
 
 On the client, use the same Tailscale identity and open the printed Serve URL. Guest passwords go directly to the guest over standard input. Dumbstack excludes them from SQLite, cloud-init and audit logs.
 
@@ -44,4 +44,4 @@ go vet ./...
 (cd dist && sha256sum -c SHA256SUMS)
 ```
 
-The build writes three executables and checksums to `dist/`. Each binary embeds the dashboard, Go services, SQLite driver and installer. Guests use cloud-init and shell scripts.
+The build writes three executables and checksums to `dist/`. Each binary embeds the web interface, Go services, SQLite driver and installer. Guests use cloud-init and shell scripts.
