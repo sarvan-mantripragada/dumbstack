@@ -72,6 +72,7 @@ func must(err error) {
 func guard(fn func()) (failure any) { defer func() { failure = recover() }(); fn(); return nil }
 
 type agent struct {
+	pins      map[string]imagePin
 	db        *sql.DB
 	dir       string
 	armed     bool

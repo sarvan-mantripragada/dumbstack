@@ -19,6 +19,15 @@ Run each test on a disposable x86-64 host with real KVM. Do not use a host with 
 7. Test a failed setup, reboot, online and offline updates, failed update, uninstall and reinstall. Compare service state, backups, VM identity and unrelated resources with the baseline. Check that unsupported schemas remain untouched.
 8. Perform a recovery rehearsal from known-good backups. Retain only redacted evidence. Mark each cell with the release and evidence location after review.
 
+## Provisioning checks for the next release
+
+On a disposable VM host, repeat the following for Ubuntu, Debian and Alpine. Keep all existing security checks enabled.
+
+1. Create two guests from the same OS. Record elapsed time from submission to Ready, the source fingerprint and whether the second creation required remote catalog access. Compare SSH host key fingerprints and machine identities for uniqueness without recording private data.
+2. Repeat after removing the cached base image on the test host and after restarting the helper. Confirm the remote alias is checked again. Check that a catalog failure never selects an unrelated local image.
+3. Test unavailable DNS, an unreachable mirror and low guest disk space. Verify that logs contain no raw package output, that cleanup preserves unrelated machines and that retry requests fresh credentials.
+4. Switch between Ethernet, Wi-Fi and both. Compare the doctor report with configured adapters, then independently test guest egress and isolation. Record any mismatch without automatically changing firewall rules.
+
 ## Release checks
 
 Keep the stable manifest unchanged until the candidate passes the relevant host matrix. Build all editions, recompute SHA-256 after downloading each published artifact and compare with the reviewed manifest. Checksums obtained from the same source do not provide independent publisher authentication.

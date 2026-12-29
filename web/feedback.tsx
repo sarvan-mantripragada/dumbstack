@@ -46,6 +46,31 @@ const steps = [
   "Join tailnet",
   "Ready",
 ];
+function recoveryHint(step: string) {
+  if (step.endsWith("guest disk full"))
+    return "Increase storage before retrying.";
+  if (step.endsWith("guest DNS lookup failed"))
+    return "Check DNS on the VM bridge and the host’s active network connection.";
+  if (step.endsWith("package mirror unreachable"))
+    return "Check VM uplinks with dumbstack doctor on the host. Verify the active adapter and guest internet access.";
+  if (step.endsWith("repository verification failed"))
+    return "Check the guest clock and repository signing keys before retrying.";
+  if (step.endsWith("package manager busy"))
+    return "Wait for package maintenance to finish before retrying.";
+  if (step.endsWith("package unavailable"))
+    return "Check the image’s package repositories or choose another image.";
+  if (step === "Checking VM image")
+    return "Check access to the Incus image server and availability of this OS version.";
+  if (
+    /^(Updating guest package lists|Installing Alpine packages|Installing openssh-server)/.test(
+      step,
+    )
+  )
+    return "Check the host’s network connection and guest package repositories.";
+  if (step === "Waiting for Incus agent")
+    return "Check that the image includes the Incus agent and has enough memory to boot.";
+  return "";
+}
 export function Progress({ v, remote = true }: { v: VM; remote?: boolean }) {
   const failed =
     v.stage === "Failed" || v.stage.toLowerCase().includes("review");
@@ -107,6 +132,7 @@ export function Progress({ v, remote = true }: { v: VM; remote?: boolean }) {
               ? "Failed during " + current + "."
               : v.stage
             : current}
+          {failed && recoveryHint(current) && <p>{recoveryHint(current)}</p>}
           {failed && (
             <p>
               {v.stage === "Failed"

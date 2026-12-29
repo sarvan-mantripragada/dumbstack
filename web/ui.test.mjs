@@ -535,7 +535,14 @@ try {
   await page.getByText("Local administrator").waitFor();
   await snap("local-settings");
   state.vms = [
-    { ...vms[0], stage: "Failed", retryable: true, image: "Debian 13", ip: "" },
+    {
+      ...vms[0],
+      stage: "Failed",
+      retryable: true,
+      failure: "Updating guest package lists — guest DNS lookup failed",
+      image: "Debian 13",
+      ip: "",
+    },
   ];
   await page.reload();
   await button("Instances").click();
@@ -543,6 +550,7 @@ try {
   await button("View details").waitFor();
   await snap("local-instances");
   await button("View details").click();
+  await page.getByText(/Check DNS on the VM bridge/).waitFor();
   await button("Try again").click();
   await page.getByRole("heading", { name: "Retry deployment" }).waitFor();
   assert.equal(await page.locator("[name=name]").inputValue(), "web-01");

@@ -136,6 +136,7 @@ func doctor(asJSON bool) {
 		r["LAN certificate"] = certStatus(data, time.Now())
 	}
 	serviceChecks(r, commandOutput)
+	r["VM uplinks"] = checkUplinks(commandOutput)
 	r["Incus pool"] = "missing or inaccessible"
 	var pool row
 	if guard(func() { incusRead("storage-pools/dumbstack", &pool) }) == nil && pool["name"] == "dumbstack" {

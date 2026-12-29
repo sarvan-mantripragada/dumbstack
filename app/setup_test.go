@@ -24,10 +24,16 @@ func TestSetupAccess(t *testing.T) {
 					return "configured", nil
 				case strings.Contains(cmd, "/usr/sbin/sshd -T"):
 					return "passwordauthentication no\npermitrootlogin no\nkbdinteractiveauthentication no", nil
+				case strings.Contains(cmd, "apk info"):
+					if mode == "tailscale" {
+						return "openssh-server tailscale", nil
+					}
+					return "openssh-server", nil
 				case strings.Contains(cmd, "dpkg-query"):
 					return "openssh-server", nil
 				case strings.Contains(cmd, "apk add") || strings.Contains(cmd, "apt-get") || strings.Contains(cmd, "tailscale.com/install.sh"):
 					installer += cmd
+					return "ok", nil
 				}
 				return "", nil
 			}
@@ -98,7 +104,7 @@ func TestDebianGuestStages(t *testing.T) {
 				return missing
 			}
 			calls = append(calls, step+" "+cmd)
-			return ""
+			return "ok"
 		}, func(s string) { step = s }, false, true)
 		log := strings.Join(calls, "\n")
 		if strings.Contains(log, "apt-get") != (missing != "") || strings.Contains(log, "tailscale") || !strings.Contains(log, "Starting SSH systemctl is-active ssh.service") || !strings.Contains(log, "Starting serial console systemctl is-active serial-getty@ttyS0.service") {
@@ -138,7 +144,7 @@ func TestGuestSetupStopsAtFailure(t *testing.T) {
 				if step == "Checking guest packages" {
 					return "openssh-server"
 				}
-				return ""
+				return "ok"
 			}, func(s string) { step = s }, true, true)
 		})
 		if failure == nil || step != want {

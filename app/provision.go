@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"dumbstack/install"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -233,12 +232,13 @@ func (a *agent) setupGuest(v row, pw string, clone bool, stage func(string)) {
 	if alpine {
 		stage("Checking Alpine repositories")
 		guest("sh", "-ec", script("alpine-repo"), "sh", u)
-		pkgs := []string{"apk", "add", "--no-cache", "openssh", "openssh-server", "sudo", "agetty", "nftables", "shadow"}
+		required := []string{"openssh", "openssh-server", "sudo", "agetty", "nftables", "shadow"}
 		if guestRemote() {
-			pkgs = append(pkgs, "tailscale", "tailscale-openrc")
+			required = append(required, "tailscale", "tailscale-openrc")
 		}
-		stage("Installing Alpine packages")
-		guest(pkgs...)
+		if missing := missingGuestPackages(guest, missingAlpine, required); len(missing) > 0 {
+			packageStep(guest, stage, "Installing Alpine packages", append([]string{"apk", "add", "--no-cache"}, missing...)...)
+		}
 		mode := "password"
 		if !passwordMode(v) {
 			mode = "key"
@@ -314,16 +314,11 @@ func setupDebianGuest(guest func(...string) string, stage func(string), remote, 
 	if remote {
 		required = append(required, "curl", "ca-certificates")
 	}
-	missing := strings.Fields(guest(append([]string{"sh", "-ec", missingPackages, "sh"}, required...)...))
-	for _, pkg := range missing {
-		ensure(slices.Contains(required, pkg), "Unexpected guest package")
-	}
+	missing := missingGuestPackages(guest, missingPackages, required)
 	if len(missing) > 0 {
-		stage("Updating guest package lists")
 		apt := []string{"env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "-o", "Acquire::ForceIPv4=true", "-o", "Acquire::Retries=3", "-o", "DPkg::Lock::Timeout=120", "-o", "Acquire::Languages=none"}
-		guest(append(apt, "-o", "APT::Update::Error-Mode=any", "update")...)
-		stage("Installing " + strings.Join(missing, ", "))
-		guest(append(append(apt, "install", "-y", "--no-remove", "--no-install-recommends"), missing...)...)
+		packageStep(guest, stage, "Updating guest package lists", append(apt, "-o", "APT::Update::Error-Mode=any", "update")...)
+		packageStep(guest, stage, "Installing "+strings.Join(missing, ", "), append(append(apt, "install", "-y", "--no-remove", "--no-install-recommends"), missing...)...)
 	}
 	stage("Starting serial console")
 	guest("systemctl", "daemon-reload")
@@ -355,28 +350,6 @@ systemctl enable --now tailscaled
 for service in ssh tailscaled serial-getty@ttyS0; do systemctl is-active "$service"; done`
 
 func cpuConfig(v row) string { return strconv.Itoa(int(math.Ceil(v.num("cpu")))) }
-func (a *agent) imageRef(image string) string {
-	alias := images[image]
-	ensure(alias != "", "Unsupported image")
-	var catalog []struct {
-		Type, Architecture, Fingerprint string
-		Aliases                         []struct{ Name string }
-	}
-	must(json.Unmarshal([]byte(a.inc("image", "list", "images:", alias, "--format=json")), &catalog))
-	for _, im := range catalog {
-		if im.Type == "virtual-machine" && im.Architecture == "x86_64" && len(im.Fingerprint) == 64 {
-			if _, err := hex.DecodeString(im.Fingerprint); err != nil {
-				continue
-			}
-			for _, x := range im.Aliases {
-				if x.Name == alias {
-					return "images:" + im.Fingerprint
-				}
-			}
-		}
-	}
-	panic(refusal("No compatible VM image"))
-}
 func (a *agent) provision(v row, pw, pub, parent string, reinstall bool) {
 	n := v.str("name")
 	step := "Preparing VM"
@@ -385,6 +358,9 @@ func (a *agent) provision(v row, pw, pub, parent string, reinstall bool) {
 	stage := func(s string) { step = s; a.stage(v, s) }
 	defer func() {
 		if recover() != nil {
+			if parent == "" {
+				delete(a.pins, images[v.str("image")])
+			}
 			state := "Cleanup needs review"
 			if reinstall {
 				state = "Reinstall needs review"

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/netip"
 	"os"
@@ -52,4 +53,59 @@ func guestGuard(names []string) string {
 		match = "{ " + match + " }"
 	}
 	return strings.ReplaceAll(bundled("dumbstack.nft"), `"{{UPLINK}}"`, match)
+}
+
+// Compare routes with the saved allowlist. This is advisory: policy routing,
+// VPNs and customized firewall rules can change actual packet forwarding.
+func uplinkStatus(saved, routes string) string {
+	const prefix = "DUMBSTACK_UPLINKS="
+	if !strings.HasPrefix(saved, prefix) {
+		return "saved adapters unavailable"
+	}
+	configured := strings.Split(strings.TrimSpace(strings.TrimPrefix(saved, prefix)), ",")
+	for _, device := range configured {
+		if !nicName.MatchString(device) {
+			return "invalid adapter configuration"
+		}
+	}
+	var entries []row
+	if json.Unmarshal([]byte(routes), &entries) != nil {
+		return "routes unavailable"
+	}
+	matched, missing := false, false
+	for _, entry := range entries {
+		if entry["dst"] != "default" {
+			continue
+		}
+		if !nicName.MatchString(entry.str("dev")) || entry["nexthops"] != nil {
+			return "review routing configuration"
+		}
+		if slices.Contains(configured, entry.str("dev")) {
+			matched = true
+		} else {
+			missing = true
+		}
+	}
+	switch {
+	case missing && matched:
+		return "some default routes use an unconfigured adapter"
+	case missing:
+		return "no default route uses a configured adapter"
+	case matched:
+		return "all default adapters configured"
+	default:
+		return "no IPv4 default route"
+	}
+}
+
+func checkUplinks(run probe) string {
+	saved, e := os.ReadFile("/etc/dumbstack/uplink")
+	if e != nil {
+		return "saved adapters unavailable"
+	}
+	routes, e := run(4, "", "ip", "-j", "-4", "route", "show", "default")
+	if e != nil {
+		return "routes unavailable"
+	}
+	return uplinkStatus(string(saved), routes)
 }
