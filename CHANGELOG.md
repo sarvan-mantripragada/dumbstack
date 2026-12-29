@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.6.1 · December 29, 2026
+
+- Redesign the seven main app pages with compact resource charts, instance updates and responsive navigation.
+- Filter failed instances, review activity by machine and copy the portal address from Settings.
+- Keep existing VM, authentication and backup behavior.
+
 ## v0.6.0 · December 28, 2026
 
 - Add a host-local operation journal, power request cancellation and read-only power state checks.
