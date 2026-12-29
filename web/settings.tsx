@@ -5,7 +5,7 @@ import {
   LogOut,
   Bell,
   ShieldCheck,
-  Palette,
+  Layers,
   Sun,
   Moon,
   Monitor,
@@ -62,10 +62,15 @@ export function SettingsPage({
   prefs: boolean[];
   toggle: (i: number) => void;
 }) {
+  const local =
+    document
+      .querySelector('meta[name="dumbstack-host"]')
+      ?.getAttribute("content") === "local" ||
+    location.hostname === "localhost";
   return (
     <div className="settings">
       <Setting
-        icon={Palette}
+        icon={Monitor}
         title="Appearance"
         hint="Choose a theme for this browser."
       >
@@ -105,7 +110,13 @@ export function SettingsPage({
       <Setting
         icon={ShieldCheck}
         title="Account & security"
-        hint={location.hostname === "localhost" ? "Local administrator" : location.port === "9443" ? "LAN administrator" : "Signed in as Administrator via Tailscale."}
+        hint={
+          local
+            ? "Local administrator"
+            : location.port === "9443"
+              ? "LAN administrator"
+              : "Signed in as Administrator via Tailscale."
+        }
       >
         <div className="between">
           Session duration<b>8 hours</b>
@@ -119,31 +130,41 @@ export function SettingsPage({
         </Button>
       </Setting>
       <Setting
-        icon={Network}
-        title={location.hostname === "localhost" ? "Local dashboard" : location.port === "9443" ? "Private LAN" : "Tailscale"}
-        hint={location.hostname === "localhost" ? "This computer only" : "Private HTTPS access to this portal."}
+        icon={local ? Layers : Network}
+        title={
+          local
+            ? "Local dashboard"
+            : location.port === "9443"
+              ? "Private LAN"
+              : "Tailscale"
+        }
+        hint={
+          local ? "This computer only" : "Private HTTPS access to this portal."
+        }
       >
         <div className="portal-address">
           <div>
             <span>{location.host}</span>
-            <button
-              className="iconbtn"
-              aria-label="Copy portal URL"
-              onClick={() => copy(location.origin)}
-            >
-              <Copy />
-            </button>
           </div>
-          {location.hostname !== "localhost" && location.port !== "9443" && <Button asChild variant="outline">
-            <a
-              href="https://console.tailscale.com/admin/machines"
-              target="_blank"
-              rel="noreferrer"
-            >
-              <ExternalLink />
-              Manage devices
-            </a>
-          </Button>}
+          <Button
+            aria-label="Copy portal URL"
+            onClick={() => copy(location.origin)}
+          >
+            <Copy />
+            Copy
+          </Button>
+          {!local && location.port !== "9443" && (
+            <Button asChild variant="outline">
+              <a
+                href="https://console.tailscale.com/admin/machines"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <ExternalLink />
+                Manage devices
+              </a>
+            </Button>
+          )}
         </div>
       </Setting>
     </div>

@@ -1,6 +1,19 @@
 import { useState } from "react";
 import { Tabs } from "radix-ui";
-import { CircleAlert, CircleCheck, Activity } from "lucide-react";
+import {
+  CircleAlert,
+  CircleCheck,
+  Activity,
+  Server,
+  Shield,
+  List,
+  Funnel,
+  Clock,
+  Download,
+  Play,
+  Terminal,
+  Layers,
+} from "lucide-react";
 import { date, type State } from "./model";
 
 export function ActivityLog({ events, vms }: Pick<State, "events" | "vms">) {
@@ -40,6 +53,13 @@ export function ActivityLog({ events, vms }: Pick<State, "events" | "vms">) {
         <Tabs.List aria-label="Activity filters">
           {["Machines", "Admin", "All"].map((label) => (
             <Tabs.Trigger key={label} value={label}>
+              {label === "Machines" ? (
+                <Server />
+              ) : label === "Admin" ? (
+                <Shield />
+              ) : (
+                <List />
+              )}
               {label}
             </Tabs.Trigger>
           ))}
@@ -70,6 +90,7 @@ export function ActivityLog({ events, vms }: Pick<State, "events" | "vms">) {
                 show(15);
               }}
             >
+              <Funnel />
               Failures only
             </button>
             <small>
@@ -85,7 +106,23 @@ export function ActivityLog({ events, vms }: Pick<State, "events" | "vms">) {
           )}
           {filtered.slice(0, limit).map(({ at, name, text, bad }, i) => {
             const done = /^(Ready|Deleted)$/.test(text);
-            const Icon = bad ? CircleAlert : done ? CircleCheck : Activity;
+            const Icon = bad
+              ? CircleAlert
+              : done
+                ? CircleCheck
+                : /^Waiting/.test(text)
+                  ? Clock
+                  : /^Installing/.test(text)
+                    ? Terminal
+                    : /^Booting/.test(text)
+                      ? Play
+                      : /^Download/.test(text)
+                        ? Download
+                        : /^Checking VM image/.test(text)
+                          ? Layers
+                          : text === "Queued"
+                            ? Server
+                            : Activity;
             return (
               <div key={i} className="log-entry">
                 <Icon className={bad ? "red" : done ? "green" : "blue"} />

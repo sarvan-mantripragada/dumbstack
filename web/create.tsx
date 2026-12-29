@@ -3,7 +3,6 @@ import { useValidation } from "./feedback";
 import { useEffect, useState } from "react";
 import { siAlpinelinux, siUbuntu, siDebian, siFedora } from "simple-icons";
 import {
-  Check,
   Plus,
   Minus,
   Server,
@@ -13,7 +12,7 @@ import {
   HardDrive,
   Cpu,
   MemoryStick,
-  Play,
+  Rocket,
   Info,
   Eye,
   EyeOff,
@@ -211,7 +210,10 @@ export function Create({
   busy: boolean;
   added: string;
 }) {
-  const [image, pick] = useState(Object.keys(state.images).find(o => o.startsWith("Ubuntu ")) ?? Object.keys(state.images)[0]),
+  const [image, pick] = useState(
+      Object.keys(state.images).find((o) => o.startsWith("Ubuntu ")) ??
+        Object.keys(state.images)[0],
+    ),
     [name, rename] = useState(""),
     [username, user] = useState(""),
     [access, setAccess] = useState("guest"),
@@ -293,35 +295,36 @@ export function Create({
             <Layers />
             <div>
               <h2>Operating system</h2>
+              <p>Choose an operating system for your instance.</p>
             </div>
           </div>
           <div className="systems">
-            {Object.keys(state.images).map((o) => (
-              <button
-                type="button"
-                key={o}
-                aria-pressed={image === o}
-                onClick={() => {
-                  if (o === image) return;
-                  const previous = profile(image).min;
-                  resize(
-                    profile(o).min.map((n, i) =>
-                      i === 0 && sizes[i] === 0.5 && state.host.half_cpu
-                        ? 0.5
-                        : sizes[i] === previous[i]
-                          ? n
-                          : Math.max(n, sizes[i]),
-                    ),
-                  );
-                  pick(o);
-                }}
-              >
-                {image === o && <Check className="tick" />}
-                <OS name={o} />
-                <b>{o.split(" ")[0]}</b>
-                <span>{osName(o).split(" ").slice(1).join(" ")}</span>
-              </button>
-            ))}
+            {Object.keys(state.images)
+              .sort()
+              .map((o) => (
+                <button
+                  type="button"
+                  key={o}
+                  aria-pressed={image === o}
+                  onClick={() => {
+                    if (o === image) return;
+                    const previous = profile(image).min;
+                    resize(
+                      profile(o).min.map((n, i) =>
+                        i === 0 && sizes[i] === 0.5 && state.host.half_cpu
+                          ? 0.5
+                          : sizes[i] === previous[i]
+                            ? n
+                            : Math.max(n, sizes[i]),
+                      ),
+                    );
+                    pick(o);
+                  }}
+                >
+                  <OS name={o} />
+                  <b>{osName(o)}</b>
+                </button>
+              ))}
           </div>
         </section>
         <section>
@@ -329,6 +332,7 @@ export function Create({
             <Server />
             <div>
               <h2>Instance details</h2>
+              <p>Configure the name, compute, memory and storage.</p>
             </div>
           </div>
           <label>
@@ -351,13 +355,16 @@ export function Create({
             <KeyRound />
             <div>
               <h2>Access</h2>
+              <p>Choose how to access your instance.</p>
             </div>
           </div>
           <Tabs.Root value={access} onValueChange={setAccess}>
             <Tabs.List className="seg access-tabs" aria-label="VM access">
               <Tabs.Trigger value="root">Root</Tabs.Trigger>
               <Tabs.Trigger value="guest">Guest</Tabs.Trigger>
-              {state.guest_tailscale !== false && <Tabs.Trigger value="ssh">SSH key</Tabs.Trigger>}
+              {state.guest_tailscale !== false && (
+                <Tabs.Trigger value="ssh">SSH key</Tabs.Trigger>
+              )}
             </Tabs.List>
             <Tabs.Content value="root">
               <input
@@ -426,6 +433,7 @@ export function Create({
           <FileText />
           <div>
             <h2>Instance summary</h2>
+            <p>Review your instance configuration.</p>
           </div>
         </div>
         {[
@@ -473,7 +481,7 @@ export function Create({
           </div>
         )}
         <Button disabled={busy || !!problem}>
-          <Play />
+          <Rocket />
           {busy ? "Deploying…" : "Deploy Instance"}
         </Button>
       </section>

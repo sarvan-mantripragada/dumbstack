@@ -290,7 +290,10 @@ function App() {
         return;
       }
       socket = new WebSocket(
-        (location.protocol === "http:" ? "ws://" : "wss://") + location.host + "/api/watch" + hostQuery,
+        (location.protocol === "http:" ? "ws://" : "wss://") +
+          location.host +
+          "/api/watch" +
+          hostQuery,
       );
       socket.onmessage = (ev) => {
         if (stopped || generation !== current) return;
@@ -389,7 +392,9 @@ function App() {
       <Button
         className="copy"
         title={vm.ip ? value : "Copy console username"}
-        onClick={() => copy(value, vm.ip ? "SSH command copied" : "Console username copied")}
+        onClick={() =>
+          copy(value, vm.ip ? "SSH command copied" : "Console username copied")
+        }
       >
         <Copy aria-hidden="true" />
         Copy credentials
@@ -529,10 +534,12 @@ function App() {
     );
   }
   const scope =
-    page === 1 && ["running", "stopped"].includes(path[1]) ? path[1] : "";
+    page === 1 && ["running", "stopped", "failed"].includes(path[1])
+      ? path[1]
+      : "";
   const matches = vms.filter(
     (x) =>
-      (!scope || (x.stage !== "Failed" && x.status?.toLowerCase() === scope)) &&
+      (!scope || status(x)?.toLowerCase() === scope) &&
       [x.name, x.ip, x.image, status(x)]
         .join(" ")
         .toLowerCase()
@@ -584,7 +591,7 @@ function App() {
                 <input
                   type="search"
                   aria-label="Filter instances"
-                  placeholder="Search instances"
+                  placeholder="Search instances…"
                   value={query}
                   onChange={(ev) => filter(ev.target.value)}
                 />
@@ -601,11 +608,10 @@ function App() {
                 <option value="">All states</option>
                 <option value="running">Running</option>
                 <option value="stopped">Stopped</option>
+                <option value="failed">Failed</option>
               </select>
+              <div className="tools">{create}</div>
             </div>
-          )}
-          {page === 1 && vms.length > 0 && (
-            <div className="tools">{create}</div>
           )}
         </header>
         {offline && (
@@ -624,25 +630,51 @@ function App() {
           {page === 0 && (
             <>
               <Dashboard state={state} />
-              {vms.some((x) => x.stage !== "Ready") && (
-                <section>
-                  <h2>Instance updates</h2>
-                  {vms
-                    .filter((x) => x.stage !== "Ready")
-                    .map((x) => (
-                      <button
-                        className="row w-full"
-                        key={x.uid}
-                        onClick={() => go(8, x)}
-                      >
-                        <Server />
-                        {x.name}
-                        <Badge v={x} />
-                        <ArrowRight />
-                      </button>
-                    ))}
-                </section>
-              )}
+              <section className="updates">
+                <h2>Instance updates</h2>
+                <p>Recent activity for your instances.</p>
+                {vms
+                  .filter((x) => x.stage !== "Ready")
+                  .map((x) => (
+                    <button
+                      className="row w-full"
+                      key={x.uid}
+                      onClick={() => go(8, x)}
+                    >
+                      <Server />
+                      {x.name}
+                      <Badge v={x} />
+                      <ArrowRight />
+                    </button>
+                  ))}
+                {events
+                  .filter(
+                    ({ event }) =>
+                      /^[a-z][a-z0-9-]* · /.test(event) &&
+                      !vms.some(
+                        (x) =>
+                          x.stage !== "Ready" &&
+                          event.startsWith(x.name + " · "),
+                      ),
+                  )
+                  .slice(0, 3)
+                  .map(({ event, at }, i) => (
+                    <div className="row" key={i}>
+                      <Activity />
+                      {event}
+                      <small>{date(at)}</small>
+                    </div>
+                  ))}
+                {!vms.some((x) => x.stage !== "Ready") &&
+                  !events.some(({ event }) =>
+                    /^[a-z][a-z0-9-]* · /.test(event),
+                  ) && (
+                    <div className="empty-note">
+                      <Info />
+                      No instance updates yet.
+                    </div>
+                  )}
+              </section>
             </>
           )}
           {page === 1 && (
@@ -709,7 +741,9 @@ function App() {
                     )}
                   </div>
                   <div className="vmtools">
-                    {x.username && x.stage !== "Failed" && (x.ip || x.stage === "Ready") ? (
+                    {x.username &&
+                    x.stage !== "Failed" &&
+                    (x.ip || x.stage === "Ready") ? (
                       credentialsButton(x)
                     ) : (
                       <Button variant="outline" onClick={() => go(8, x)}>

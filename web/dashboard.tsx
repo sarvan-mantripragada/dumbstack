@@ -1,9 +1,7 @@
 import { useId, useState } from "react";
 import {
   Server,
-  Layers3,
-  Play,
-  Square,
+  Activity,
   Cpu,
   MemoryStick,
   HardDrive,
@@ -175,9 +173,12 @@ export function Dashboard({ state }: { state: State }) {
   ];
   const fill = [cpu / (h.cpu_budget ?? cores), mem / ram, h.disk / 100];
   return (
-    <>
+    <section className="usage">
       <div className="between range">
-        <h2>Host usage</h2>
+        <div>
+          <h2>Host usage</h2>
+          <p>Resource usage for this host.</p>
+        </div>
         <div className="seg">
           {[5, 15, 60].map((m) => (
             <button
@@ -199,15 +200,14 @@ export function Dashboard({ state }: { state: State }) {
             >
               <span>
                 <Server className="purple" />
-                <Layers3 className="stack-art" aria-hidden="true" />
                 Instances
               </span>
-              <strong>{state.enabled ? v.length : "—"}</strong>
+              <div>
+                <strong>{state.enabled ? v.length : "—"}</strong> total
+              </div>
             </a>
             <div className="count-links">
               {(["Running", "Stopped"] as const).map((label) => {
-                const running = label === "Running";
-                const Icon = running ? Play : Square;
                 return (
                   <a
                     key={label}
@@ -218,13 +218,12 @@ export function Dashboard({ state }: { state: State }) {
                     }
                     aria-label={"View " + label.toLowerCase() + " instances"}
                   >
-                    <Icon className={running ? "green" : "slate"} />
-                    {label}
                     <b>
                       {state.enabled
                         ? v.filter((vm) => vm.status === label).length
                         : "—"}
-                    </b>
+                    </b>{" "}
+                    {label}
                   </a>
                 );
               })}
@@ -259,7 +258,7 @@ export function Dashboard({ state }: { state: State }) {
           <article>
             <div className="charthead">
               <i>
-                <Cpu />
+                <Activity />
               </i>
               <h2>CPU Usage</h2>
               <div>
@@ -288,7 +287,6 @@ export function Dashboard({ state }: { state: State }) {
               </div>
             </div>
             <Chart
-              violet
               labels={labels(samples)}
               lines={[samples.map((s) => s[2])]}
               ceiling={100}
@@ -361,6 +359,6 @@ export function Dashboard({ state }: { state: State }) {
           </article>
         </div>
       </div>
-    </>
+    </section>
   );
 }

@@ -1,3 +1,4 @@
+import { ListChecks } from "lucide-react";
 import { Button } from "./button";
 import { date, type State } from "./model";
 
@@ -13,7 +14,8 @@ export function Operations({
   const jobs = state.operations;
   if (!jobs?.length)
     return (
-      <section className="card">
+      <section className="card empty-note">
+        <ListChecks />
         {jobs
           ? "No operations yet"
           : "Operation history unavailable on this host"}

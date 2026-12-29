@@ -7,7 +7,7 @@ Dumbstack is a Linux x86-64 preview. Use a spare host for testing.
 - Local web interface tests exercise loopback listeners. Adapter tests cover adding a second route and refusing customized guard files.
 
 - Go tests cover resource reservations, guest access, backups and pairing.
-- Browser tests cover login, VM controls and responsive layouts.
+- Browser tests cover login, VM controls, responsive layouts, local dashboard empty states and failed-instance filtering.
 - Clipboard tests verify SSH commands and console usernames in the instance list and detail view.
 - All three release binaries passed checksum and read-only package checks.
 - Loopback tests covered LAN TLS, subnet filtering and device revocation with Headscale 0.29.9.

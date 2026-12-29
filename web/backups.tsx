@@ -1,6 +1,8 @@
 import { useState } from "react";
 import {
   Archive,
+  Lock,
+  CircleAlert,
   Download,
   Settings,
   RotateCcw,
@@ -150,7 +152,12 @@ export function Backups({
                   ? "Keep " + v.retention + " days"
                   : "Keep indefinitely"}
               </p>
-              {!ready && <small>{v.stage}</small>}
+              {!ready && (
+                <small className={v.stage === "Failed" ? "failure" : ""}>
+                  {v.stage === "Failed" && <CircleAlert />}
+                  {v.stage}
+                </small>
+              )}
             </div>
             <div className="actions">
               <Button
@@ -176,6 +183,7 @@ export function Backups({
         <section>
           <h2>Saved backups</h2>
           <p>
+            <Lock className="inline mr-2" />
             Downloads contain private keys, password hashes and machine
             identity. Store them securely.
           </p>

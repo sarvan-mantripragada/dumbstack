@@ -1,6 +1,7 @@
 import { chromium } from "playwright-core";
 import chrome from "@sparticuz/chromium";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 const browser = await chromium.launch({
   args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"],
@@ -104,6 +105,14 @@ try {
       posts.push(r.request().postDataJSON());
       return r.fulfill({ json: vms[0].uid });
     }
+    if (url.pathname === "/" && url.searchParams.has("local"))
+      return r.fulfill({
+        contentType: "text/html",
+        body: readFileSync("dist/index.html", "utf8").replace(
+          '<html lang="en">',
+          '<html lang="en"><meta name="dumbstack-host" content="local">',
+        ),
+      });
     return r.fulfill({
       path: path.join(
         "dist",
@@ -116,7 +125,6 @@ try {
     console.log(name);
     if (name.endsWith("dashboard")) {
       for (const [selector, count] of [
-        [".host-grid article", 8],
         [".metrics article", 4],
         [".charts article", 4],
       ]) {
@@ -186,9 +194,23 @@ try {
     .first()
     .evaluate((img) => img.decode());
   assert.equal(await page.locator(".page-head .hosts").count(), 1);
-  assert.equal(await page.getByText("Recent activity").count(), 0);
+  assert.equal(
+    await page.getByRole("heading", { name: "Instance updates" }).count(),
+    1,
+  );
   assert.equal(await page.locator("header button").count(), 0);
   await snap("dashboard");
+  assert.equal(await page.locator(".host-grid article").count(), 8);
+  assert.ok(
+    await page
+      .locator(".metrics article")
+      .first()
+      .evaluate(
+        (el) =>
+          el.offsetHeight <
+          document.querySelector(".charts article").offsetHeight,
+      ),
+  );
   assert.deepEqual(await page.locator(".allocation b").allTextContents(), [
     "25%",
     "38%",
@@ -229,17 +251,37 @@ try {
   await snap("instances");
   const checkSSH = async (index) => {
     await page.evaluate(() => {
-      navigator.clipboard.writeText = async (text) => { window.copied = text; };
+      navigator.clipboard.writeText = async (text) => {
+        window.copied = text;
+      };
     });
-    await page.getByRole("button", { name: "Copy credentials" }).nth(index).click();
-    assert.equal(await page.evaluate(() => window.copied), "ssh clouduser@192.0.2.13");
+    await page
+      .getByRole("button", { name: "Copy credentials" })
+      .nth(index)
+      .click();
+    assert.equal(
+      await page.evaluate(() => window.copied),
+      "ssh clouduser@192.0.2.13",
+    );
   };
-  state.operations = [{id:"a".repeat(32),uid:vms[0].uid,name:"web-01",kind:"stop",created:Date.now() / 1000,status:"queued"}];
+  state.operations = [
+    {
+      id: "a".repeat(32),
+      uid: vms[0].uid,
+      name: "web-01",
+      kind: "stop",
+      created: Date.now() / 1000,
+      status: "queued",
+    },
+  ];
   await show("operations");
   await page.reload();
   await button("Cancel request").click();
   await page.waitForTimeout(250);
-  assert.deepEqual(posts.pop(),{action:"cancel-job",operation:"a".repeat(32)});
+  assert.deepEqual(posts.pop(), {
+    action: "cancel-job",
+    operation: "a".repeat(32),
+  });
   await show("instances");
   await checkSSH(1);
   await show("instance/" + vms[1].uid);
@@ -252,7 +294,9 @@ try {
     await page.reload();
     await page.evaluate(() => {
       window.copied = null;
-      navigator.clipboard.writeText = async (text) => { window.copied = text; };
+      navigator.clipboard.writeText = async (text) => {
+        window.copied = text;
+      };
     });
     await button("Copy credentials").click();
     assert.equal(await page.evaluate(() => window.copied), "root");
@@ -473,6 +517,28 @@ try {
   await page.getByRole("link", { name: "server", exact: true }).click();
   await page.locator("main h1").waitFor();
   await page.waitForURL("**/?host=server#instances");
+  state.guest_tailscale = false;
+  state.operations = [];
+  state.vms = [];
+  state.events = [];
+  state.host.allocated = [0, 0, 0];
+  await page.setViewportSize({ width: 1500, height: 970 });
+  await page.goto("https://dumbstack.test/?local#dashboard");
+  await page.getByText("This computer", { exact: true }).waitFor();
+  await page.getByText("No instance updates yet.").waitFor();
+  await snap("local-dashboard");
+  await button("Operations").click();
+  await page.getByText("No operations yet").waitFor();
+  await snap("local-operations");
+  await button("Settings").click();
+  await page.getByText("Local administrator").waitFor();
+  await snap("local-settings");
+  state.vms = [{ ...vms[0], stage: "Failed", ip: "" }];
+  await page.reload();
+  await button("Instances").click();
+  await page.locator(".vmfilter select").selectOption("failed");
+  await button("View details").waitFor();
+  await snap("local-instances");
   signedOut = true;
   await page.reload();
   await button("Show password").click();
