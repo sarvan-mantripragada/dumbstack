@@ -8,7 +8,6 @@ import { createRoot } from "react-dom/client";
 import { DropdownMenu as Menu, Dialog } from "radix-ui";
 import {
   Search,
-  ListChecks,
   Eye,
   EyeOff,
   ChartColumn,
@@ -79,7 +78,6 @@ const pages = [
   "Backups",
   "Activity",
   "Settings",
-  "Operations",
 ];
 const icons = [
   ChartColumn,
@@ -89,7 +87,6 @@ const icons = [
   Archive,
   Activity,
   Settings,
-  ListChecks,
 ];
 const route = () => location.hash.slice(1).split("/");
 const command = (v: VM) => "ssh " + v.username + "@" + v.ip;
@@ -140,12 +137,16 @@ function App() {
   const previous = useRef<Record<string, string>>({}),
     serial = useRef(0);
   const page =
-    path[0] === "instance"
-      ? 8
-      : Math.max(
-          0,
-          pages.findIndex((x) => x.toLowerCase().replace(" ", "-") === path[0]),
-        );
+    path[0] === "operations"
+      ? 5
+      : path[0] === "instance"
+        ? 8
+        : Math.max(
+            0,
+            pages.findIndex(
+              (x) => x.toLowerCase().replace(" ", "-") === path[0],
+            ),
+          );
   const dark =
     mode === "Dark" || mode === "dark" || (mode === "System" && system);
   useEffect(() => {
@@ -627,56 +628,7 @@ function App() {
           </div>
         )}
         <div key={path.join("/")} className="stack">
-          {page === 0 && (
-            <>
-              <Dashboard state={state} />
-              <section className="updates">
-                <h2>Instance updates</h2>
-                <p>Recent activity for your instances.</p>
-                {vms
-                  .filter((x) => x.stage !== "Ready")
-                  .map((x) => (
-                    <button
-                      className="row w-full"
-                      key={x.uid}
-                      onClick={() => go(8, x)}
-                    >
-                      <Server />
-                      {x.name}
-                      <Badge v={x} />
-                      <ArrowRight />
-                    </button>
-                  ))}
-                {events
-                  .filter(
-                    ({ event }) =>
-                      /^[a-z][a-z0-9-]* · /.test(event) &&
-                      !vms.some(
-                        (x) =>
-                          x.stage !== "Ready" &&
-                          event.startsWith(x.name + " · "),
-                      ),
-                  )
-                  .slice(0, 3)
-                  .map(({ event, at }, i) => (
-                    <div className="row" key={i}>
-                      <Activity />
-                      {event}
-                      <small>{date(at)}</small>
-                    </div>
-                  ))}
-                {!vms.some((x) => x.stage !== "Ready") &&
-                  !events.some(({ event }) =>
-                    /^[a-z][a-z0-9-]* · /.test(event),
-                  ) && (
-                    <div className="empty-note">
-                      <Info />
-                      No instance updates yet.
-                    </div>
-                  )}
-              </section>
-            </>
-          )}
+          {page === 0 && <Dashboard state={state} />}
           {page === 1 && (
             <>
               {!matches.length && (
@@ -793,7 +745,20 @@ function App() {
           {page === 4 && (
             <Backups state={state} uid={path[1]} busy={busy} send={submit} />
           )}
-          {page === 5 && <ActivityLog events={events} vms={vms} />}
+          {page === 5 && (
+            <>
+              <ActivityLog events={events} vms={vms} />
+              {state.operations?.length ? (
+                <details
+                  className="job-history"
+                  open={path[0] === "operations" || undefined}
+                >
+                  <summary>Operation history</summary>
+                  <Operations state={state} busy={busy} send={submit} />
+                </details>
+              ) : null}
+            </>
+          )}
           {page === 6 && (
             <SettingsPage
               copy={copy}
@@ -811,7 +776,6 @@ function App() {
               }}
             />
           )}
-          {page === 7 && <Operations state={state} busy={busy} send={submit} />}
           {page === 8 &&
             (!v ? (
               <section>

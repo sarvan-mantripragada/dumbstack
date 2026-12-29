@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.6.3 · December 29, 2026
+
+Removed Instance updates from the dashboard and Operations from the sidebar. Expand Operation history in Activity to review requests, cancel queued power actions or check interrupted operations. Existing Operations links still work.
+
 ## v0.6.2 · December 29, 2026
 
 Debian and Ubuntu guests now skip APT when the required packages are installed. Otherwise, setup downloads only missing packages and their dependencies over IPv4. Separate progress steps identify package, serial console, SSH and Tailscale failures. Alpine setup also reports more specific steps.

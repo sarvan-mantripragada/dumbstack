@@ -29,5 +29,5 @@ Hosts on v0.4.1 or earlier need a storage and service migration. Automatic migra
 
 - Schema 1 introduces role checks and pre-migration snapshots for the two service databases. Tests use representative unversioned databases.
 - The SQLite job queue tracks admission, start, progress and outcomes. A worker keeps request arguments only in memory. Restart interrupts unfinished jobs. Power actions support queued cancellation and ownership-checked reconciliation.
-- Operations shows up to 100 entries. Diagnostics support local JSON output. See the [upgrade rehearsal](UPGRADE.md).
+- Activity includes a collapsible operation history with up to 100 entries. Diagnostics support local JSON output. See the [upgrade rehearsal](UPGRADE.md).
 - Pending work includes broader recovery actions, installer inventory and interruption handling, full guard verification, certificate renewal, session changes and the real-host test matrix. See the [roadmap](../ROADMAP.md).

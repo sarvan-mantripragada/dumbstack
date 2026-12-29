@@ -196,7 +196,7 @@ try {
   assert.equal(await page.locator(".page-head .hosts").count(), 1);
   assert.equal(
     await page.getByRole("heading", { name: "Instance updates" }).count(),
-    1,
+    0,
   );
   assert.equal(await page.locator("header button").count(), 0);
   await snap("dashboard");
@@ -274,6 +274,10 @@ try {
       status: "queued",
     },
   ];
+  await show("activity");
+  await page.reload();
+  await page.locator(".job-history summary").click();
+  await button("Cancel request").waitFor();
   await show("operations");
   await page.reload();
   await button("Cancel request").click();
@@ -472,7 +476,7 @@ try {
   await page.getByRole("dialog").waitFor();
   await button("Cancel").click();
   await snap("settings");
-  assert.equal(await page.locator(".desktop nav button").count(), 8);
+  assert.equal(await page.locator(".desktop nav button").count(), 7);
   assert.equal(
     await page.locator(".desktop nav [aria-current]").innerText(),
     "Settings",
@@ -488,7 +492,6 @@ try {
       "dashboard",
       "ssh-keys",
       "activity",
-      "operations",
       "backups",
       "create-instance",
       "instances",
@@ -525,11 +528,9 @@ try {
   await page.setViewportSize({ width: 1500, height: 970 });
   await page.goto("https://dumbstack.test/?local#dashboard");
   await page.getByText("This computer", { exact: true }).waitFor();
-  await page.getByText("No instance updates yet.").waitFor();
+  assert.equal(await page.getByText("No instance updates yet.").count(), 0);
   await snap("local-dashboard");
-  await button("Operations").click();
-  await page.getByText("No operations yet").waitFor();
-  await snap("local-operations");
+  assert.equal(await button("Operations").count(), 0);
   await button("Settings").click();
   await page.getByText("Local administrator").waitFor();
   await snap("local-settings");

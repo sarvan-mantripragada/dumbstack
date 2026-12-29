@@ -193,19 +193,6 @@ nav button {
   border-radius: 11px;
   text-align: left;
 }
-nav button:nth-last-child(2) {
-  margin-bottom: 17px;
-  position: relative;
-}
-nav button:nth-last-child(2):after {
-  content: "";
-  height: 1px;
-  position: absolute;
-  bottom: -12px;
-  left: 6px;
-  right: 6px;
-  background: var(--edge);
-}
 nav button:hover,
 .popup [role="menuitem"][data-highlighted],
 .iconbtn:hover,
@@ -2127,24 +2114,6 @@ nav button {
 nav button[aria-current] {
   background: color-mix(in srgb, #2b77d9 19%, var(--nav));
 }
-nav button:nth-last-child(2) {
-  margin-bottom: 0;
-}
-nav button:nth-last-child(2):after {
-  display: none;
-}
-nav button:last-child {
-  position: relative;
-  margin-top: 22px;
-}
-nav button:last-child:after {
-  content: "";
-  position: absolute;
-  left: 5%;
-  right: 5%;
-  top: -14px;
-  border-top: 1px solid var(--line);
-}
 section,
 article,
 .settings,
@@ -2252,15 +2221,6 @@ article,
 .activity-log [role="tab"][data-state="active"] {
   color: var(--fg);
   border-color: var(--blue);
-}
-.updates .empty-note {
-  padding: 14px 18px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  margin-top: 14px;
-}
-.updates .row small {
-  margin-left: auto;
 }
 .usage {
   padding: clamp(14px, 1.4vw, 24px);
@@ -2462,4 +2422,9 @@ article,
   .vmname .badge.good .dot {
     background: var(--green);
   }
+}
+.job-history summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 12px 0;
 }

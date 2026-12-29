@@ -20,7 +20,7 @@ Keep the old application running on its original host. Its installation layout i
 
 ## Interrupted operations
 
-Open Operations on the selected host. Cancel is available only before a power request starts. Check power state asks Incus to verify ownership and current state without issuing another VM operation. A running VM cannot establish whether a restart happened. That case records an unverified outcome. Inspect the guest before requesting any new action.
+Open Activity and expand Operation history on the selected host. Cancel is available only before a power request starts. Check power state asks Incus to verify ownership and current state without issuing another VM operation. A running VM cannot establish whether a restart happened. That case records an unverified outcome. Inspect the guest before requesting any new action.
 
 Other interrupted operations remain for manual inspection. Compare the VM identity, disk and snapshot inventory, enrollment and backups before deciding on recovery. Never repeat an interrupted deletion or restore based only on the displayed progress. Guest passwords and request bodies are not retained for replay.
 
