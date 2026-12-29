@@ -198,12 +198,14 @@ export function Resources({
   );
 }
 export function Create({
+  retry,
   state,
   send,
   add,
   busy,
   added,
 }: {
+  retry?: VM;
   state: State;
   send: (data: object) => void;
   add: () => void;
@@ -211,14 +213,25 @@ export function Create({
   added: string;
 }) {
   const [image, pick] = useState(
-      Object.keys(state.images).find((o) => o.startsWith("Ubuntu ")) ??
+      retry?.image ??
+        Object.keys(state.images).find((o) => o.startsWith("Ubuntu ")) ??
         Object.keys(state.images)[0],
     ),
-    [name, rename] = useState(""),
-    [username, user] = useState(""),
-    [access, setAccess] = useState("guest"),
-    [key, choose] = useState<string | undefined>(),
-    [sizes, resize] = useState(profile(image).min);
+    [name, rename] = useState(retry?.name ?? ""),
+    [username, user] = useState(
+      retry && retry.username !== "root" ? retry.username : "",
+    ),
+    [access, setAccess] = useState(
+      retry?.username === "root"
+        ? "root"
+        : retry?.key && state.guest_tailscale !== false
+          ? "ssh"
+          : "guest",
+    ),
+    [key, choose] = useState<string | undefined>(retry?.key ?? undefined),
+    [sizes, resize] = useState(
+      retry ? [retry.cpu, retry.ram, retry.disk] : profile(image).min,
+    );
   const { issue, validation } = useValidation();
   useEffect(() => {
     if (added) choose(added);
@@ -258,11 +271,13 @@ export function Create({
   );
   const problem = !state.enabled
     ? "VM management is disabled."
-    : state.vms.some((v) => v.name === name)
-      ? "Name already in use. Choose a different name or remove the failed record."
-      : access === "ssh" && !available
-        ? "Select or add an SSH public key to deploy."
-        : shortages.join(" ");
+    : !Object.prototype.hasOwnProperty.call(state.images, image)
+      ? "Select an available operating system."
+      : state.vms.some((v) => v.name === name && v.uid !== retry?.uid)
+        ? "Name already in use. Choose a different name or remove the failed record."
+        : access === "ssh" && !available
+          ? "Select or add an SSH public key to deploy."
+          : shortages.join(" ");
   return (
     <form
       className="builder"
@@ -277,6 +292,7 @@ export function Create({
         if (password) password.value = "";
         send({
           ...fields,
+          retry: retry?.uid,
           ram: sizes[1],
           access: root ? "root" : "guest",
           username: login,
@@ -339,6 +355,7 @@ export function Create({
             Instance name
             <input
               name="name"
+              readOnly={!!retry}
               value={name}
               onChange={(e) => rename(e.target.value)}
               placeholder="web-01"
@@ -482,7 +499,7 @@ export function Create({
         )}
         <Button disabled={busy || !!problem}>
           <Rocket />
-          {busy ? "Deploying…" : "Deploy Instance"}
+          {busy ? "Deploying…" : retry ? "Try again" : "Deploy Instance"}
         </Button>
       </section>
     </form>

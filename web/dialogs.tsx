@@ -10,6 +10,7 @@ export const titles: Record<string, string> = {
   add: "Add SSH key",
   forget: "Remove SSH key",
   delete: "Delete instance",
+  retry: "Try again",
   remove: "Remove record",
   stop: "Stop instance",
   restart: "Restart instance",

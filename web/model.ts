@@ -1,5 +1,7 @@
 export type VM = {
   failure?: string;
+  retryable?: boolean;
+  key?: string | null;
   username: string;
   password_login: number;
   volumes: { name: string; gb: number }[];

@@ -154,6 +154,15 @@ func newAgent(dir string, armed bool) *agent {
 	return a
 }
 func (a *agent) reservations() []row { return a.query("SELECT * FROM vm WHERE stage!='Failed'") }
+
+// Only retry cleanly removed creates. A clone or restore needs its original source.
+func (a *agent) retryable(v row) bool {
+	if v["stage"] != "Failed" || v.str("node") != "" || v.integer("extra") != 0 {
+		return false
+	}
+	jobs := a.query("SELECT kind,status FROM operations WHERE uid=? ORDER BY rowid DESC LIMIT 1", v["uid"])
+	return len(jobs) == 1 && jobs[0]["kind"] == "create" && jobs[0]["status"] == "failed"
+}
 func (a *agent) state() row {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -173,6 +182,7 @@ func (a *agent) state() row {
 		v["online"] = false
 		v["status"] = "Unknown"
 		if v["stage"] == "Failed" {
+			v["retryable"] = a.retryable(v)
 			v["status"] = "Removed"
 			v["ip"] = ""
 			v["dns"] = ""
@@ -281,8 +291,19 @@ func (a *agent) prepare(path string, body row, daily bool) string {
 			parsed, _, _, _, err := ssh.ParseAuthorizedKey([]byte(pub))
 			ensure(keyName.MatchString(key) && keyData.MatchString(pub) && err == nil && strings.HasPrefix(pub, parsed.Type()+" "), "Invalid public key")
 		}
-		ensure(len(a.query("SELECT uid FROM vm WHERE name=?", n)) == 0, "Name in use")
 		a.validate(v, nil, 0)
+		if retry, ok := v["retry"]; ok {
+			id := v.str("retry")
+			ensure(retry != nil && uidRE.MatchString(id), "Invalid retry")
+			old := a.one(id)
+			ensure(old["name"] == n && a.retryable(old), "This deployment can no longer be retried")
+			ensure(a.lookup(n) == nil, "An instance with this name still exists on the host")
+			// submit holds the reservation lock and rolls this back if enqueue fails.
+			a.exec("DELETE FROM vm WHERE uid=? AND stage='Failed'", id)
+			a.log(n + " · Retrying deployment")
+		} else {
+			ensure(len(a.query("SELECT uid FROM vm WHERE name=?", n)) == 0, "Name in use")
+		}
 		// Whitelist fields so client input cannot set owner, enrollment or reservation metadata.
 		vm := row{"name": n, "uid": nonce(), "cpu": v.num("cpu"), "ram": v.integer("ram"), "disk": v.integer("disk"), "image": v.str("image"), "key": key, "username": user, "password_login": pw != ""}
 		if key == "" {

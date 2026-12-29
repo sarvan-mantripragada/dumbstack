@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.6.4 · December 29, 2026
+
+Use **Try again** on a failed instance after cleanup finishes. Review the previous settings, re-enter the password or confirm an available SSH key, and submit a new deployment. Failed clones, restores and operations needing manual review are excluded.
+
 ## v0.6.3 · December 29, 2026
 
 Removed Instance updates from the dashboard and Operations from the sidebar. Expand Operation history in Activity to review requests, cancel queued power actions or check interrupted operations. Existing Operations links still work.

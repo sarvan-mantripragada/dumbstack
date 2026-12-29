@@ -160,3 +160,43 @@ func TestUntrustedAgentBind(t *testing.T) {
 		t.Fatal("public listener")
 	}
 }
+
+func TestRetryFailedDeployment(t *testing.T) {
+	a := testAgent(t)
+	spec := exampleSpec("retry-vm")
+	body := row{"spec": spec}
+	id := a.request("/api/vm", body)
+	spec["retry"] = id
+	rejectRetry := func() {
+		t.Helper()
+		if guard(func() { a.request("/api/vm", body) }) == nil {
+			t.Fatal("accepted unsafe retry")
+		}
+	}
+	rejectRetry()
+	a.runNext()
+	if !a.retryable(a.one(id)) {
+		t.Fatal("expected clean failure")
+	}
+	rejectRetry() // Incus unavailable
+	a.run = func(string, ...string) (string, error) { return `[{"name":"retry-vm"}]`, nil }
+	rejectRetry()
+	a.run = func(string, ...string) (string, error) { return "[]", nil }
+	spec["ram"] = 8192
+	rejectRetry()
+	spec["ram"] = 1024
+	spec["name"] = "another-vm"
+	rejectRetry()
+	spec["name"] = "retry-vm"
+	a.exec("UPDATE operations SET kind='clone' WHERE uid=?", id)
+	rejectRetry()
+	a.exec("UPDATE operations SET kind='create' WHERE uid=?", id)
+	if !a.retryable(a.one(id)) {
+		t.Fatal("failed record lost")
+	}
+	next := a.request("/api/vm", body)
+	rejectRetry()
+	if id == next || a.one(next)["stage"] != "Queued" || a.one(next).integer("ram") != 1024 || len(a.query("SELECT * FROM vm")) != 1 || len(a.query("SELECT * FROM operations")) != 2 {
+		t.Fatal("incorrect replacement")
+	}
+}

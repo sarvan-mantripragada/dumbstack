@@ -359,6 +359,10 @@ function App() {
     }
   }
   function act(x: VM, a: string, target?: string) {
+    if (a === "retry") {
+      location.hash = "create-instance/" + x.uid;
+      return;
+    }
     if (a === "schedule" || a === "export") {
       location.hash = "backups/" + x.uid;
       return;
@@ -482,7 +486,9 @@ function App() {
   );
   function actions(x: VM) {
     return x.stage === "Failed"
-      ? ["remove"]
+      ? x.retryable
+        ? ["retry", "remove"]
+        : ["remove"]
       : x.stage !== "Ready"
         ? []
         : x.status === "Running"
@@ -512,6 +518,7 @@ function App() {
                     rename: Pencil,
                     console: Terminal,
                     restart: RotateCw,
+                    retry: RotateCw,
                     delete: Trash2,
                     remove: Trash2,
                   } as Record<string, typeof Play>
@@ -580,7 +587,9 @@ function App() {
               {page === 8
                 ? v?.name || "Instance details"
                 : page === 2
-                  ? "Create Instance"
+                  ? path[1]
+                    ? "Retry deployment"
+                    : "Create Instance"
                   : pages[page]}
             </h1>
           </div>
@@ -708,15 +717,24 @@ function App() {
               ))}
             </>
           )}
-          {page === 2 && (
-            <Create
-              state={state}
-              busy={busy}
-              added={added}
-              send={(data) => submit("vm", data)}
-              add={() => ask("add")}
-            />
-          )}
+          {page === 2 &&
+            (path[1] && (!v?.retryable || v.stage !== "Failed") ? (
+              <section>
+                This deployment is no longer available to retry.{" "}
+                <button className="link" onClick={() => go(1)}>
+                  Return to instances
+                </button>
+              </section>
+            ) : (
+              <Create
+                retry={v}
+                state={state}
+                busy={busy}
+                added={added}
+                send={(data) => submit("vm", data)}
+                add={() => ask("add")}
+              />
+            ))}
           {page === 3 && (
             <section>
               <div className="between key-title">
@@ -852,7 +870,7 @@ function App() {
                           key={a}
                           disabled={busy}
                           variant={
-                            a === "console" || a === "start"
+                            a === "retry" || a === "console" || a === "start"
                               ? "default"
                               : a === "delete" || a === "remove"
                                 ? "destructive"

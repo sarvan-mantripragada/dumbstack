@@ -534,12 +534,26 @@ try {
   await button("Settings").click();
   await page.getByText("Local administrator").waitFor();
   await snap("local-settings");
-  state.vms = [{ ...vms[0], stage: "Failed", ip: "" }];
+  state.vms = [
+    { ...vms[0], stage: "Failed", retryable: true, image: "Debian 13", ip: "" },
+  ];
   await page.reload();
   await button("Instances").click();
   await page.locator(".vmfilter select").selectOption("failed");
   await button("View details").waitFor();
   await snap("local-instances");
+  await button("View details").click();
+  await button("Try again").click();
+  await page.getByRole("heading", { name: "Retry deployment" }).waitFor();
+  assert.equal(await page.locator("[name=name]").inputValue(), "web-01");
+  assert.equal(await page.locator("[name=password]").inputValue(), "");
+  await page.locator("[name=password]").fill("browser-test-only");
+  await button("Try again").click();
+  await page.waitForURL(/#instance\//);
+  const retry = posts.at(-1);
+  assert.equal(retry.retry, vms[0].uid);
+  assert.equal(retry.image, "Debian 13");
+  assert.equal(retry.ram, 1536);
   signedOut = true;
   await page.reload();
   await button("Show password").click();

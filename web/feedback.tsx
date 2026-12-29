@@ -110,7 +110,9 @@ export function Progress({ v, remote = true }: { v: VM; remote?: boolean }) {
           {failed && (
             <p>
               {v.stage === "Failed"
-                ? "Cleanup finished. Remove the record to reuse this name."
+                ? v.retryable
+                  ? "Cleanup finished. You can retry with the same settings."
+                  : "Cleanup finished. Remove the record to reuse this name."
                 : "Check the activity log before making further changes."}
             </p>
           )}
