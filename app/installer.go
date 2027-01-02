@@ -28,7 +28,7 @@ func nativeCommand(args []string) bool {
 	if os.Geteuid() == 0 {
 		must(os.Setenv("PATH", "/usr/sbin:/usr/bin:/sbin:/bin"))
 	}
-	if mode != "refresh-uplinks" && mode != "reinstall" && mode != "start" && mode != "stop" && mode != "restart" && mode != "status" && mode != "uninstall" && mode != "doctor" && mode != "mesh" && mode != "setup-host" && mode != "check-host" && mode != "install" && mode != "dependencies" && mode != "update" && mode != "agent" && mode != "quota" {
+	if mode != "portable" && mode != "refresh-uplinks" && mode != "reinstall" && mode != "start" && mode != "stop" && mode != "restart" && mode != "status" && mode != "uninstall" && mode != "doctor" && mode != "mesh" && mode != "setup-host" && mode != "check-host" && mode != "install" && mode != "dependencies" && mode != "update" && mode != "agent" && mode != "quota" {
 		return false
 	}
 	failure := guard(func() {
@@ -42,15 +42,20 @@ func nativeCommand(args []string) bool {
 			selectedLAN = ip.String()
 			args = args[:2]
 		}
-		ensure(len(args) == 1 || len(args) == 2 && (mode == "doctor" && args[1] == "--json" || mode == "setup-host" || mode == "dependencies" && args[1] == "--apply" || mode == "install" && (args[1] == "--lan" || args[1] == "--remote" || args[1] == "--console" || args[1] == "--plan" || args[1] == "--local") || mode == "update"), "Invalid arguments")
+		ensure(len(args) == 1 || len(args) == 2 && (mode == "uninstall" && args[1] == "--all" || mode == "doctor" && args[1] == "--json" || mode == "setup-host" || mode == "dependencies" && args[1] == "--apply" || mode == "install" && (args[1] == "--lan" || args[1] == "--remote" || args[1] == "--console" || args[1] == "--plan" || args[1] == "--local") || mode == "update"), "Invalid arguments")
 		switch mode {
+		case "portable":
+			portable()
 		case "refresh-uplinks":
 			requireRoot()
 			refreshUplinks()
 		case "reinstall":
 			requireRoot()
 			reinstall()
-		case "status", "start", "stop", "restart", "uninstall":
+		case "uninstall":
+			requireRoot()
+			removeInstallation(len(args) == 2)
+		case "status", "start", "stop", "restart":
 			ensure(os.Geteuid() == 0, "Run sudo dumbstack "+mode)
 			manage("/", mode, system)
 		case "doctor":
@@ -224,12 +229,14 @@ func installationUnits(access string) map[string]string {
 	return units
 }
 
-func installFresh(access string) {
+func prepareHost(access string, standalone bool) {
 	progress := setupProgress{out: os.Stdout, live: term.IsTerminal(1) && os.Getenv("TERM") != "dumb"}
 	defer progress.finish()
 	progress.step("Checking host")
 	checkSpace("/opt", 64<<20)
-	absent(commandPath)
+	if !standalone {
+		absent(commandPath)
+	}
 	hardware()
 	for _, p := range []string{installDir, "/etc/dumbstack", "/etc/dumbstack-guard.nft", "/var/lib/dumbstack", "/var/lib/dumbstack-helper", "/sys/class/net/dumbstack0", "/run/dumbstack-helper.sock"} {
 		absent(p)
@@ -283,11 +290,7 @@ func installFresh(access string) {
 	}
 
 	progress.finish()
-	pw := hidden("Set password for website login (8–128 characters)")
-	ensure(validPassword(pw) && pw == hidden("Repeat password"), "Invalid password or mismatch")
-	salt, _ := hex.DecodeString(nonce())
-	hash, e := pbkdf2.Key(sha256.New, pw, salt, 600000, 32)
-	must(e)
+	verifier := loginVerifier()
 	client, secret := "", ""
 	if access == "tailscale" {
 		client, secret = hidden("OAuth client ID"), hidden("OAuth secret")
@@ -304,10 +307,12 @@ func installFresh(access string) {
 	}
 	progress.step("Installing Dumbstack")
 	must(os.Mkdir("/etc/dumbstack", 0700))
-	must(os.Mkdir(installDir, 0755))
-	data, e := os.ReadFile("/proc/self/exe")
-	must(e)
-	newFile(binary, data, 0755)
+	if !standalone {
+		must(os.Mkdir(installDir, 0755))
+		data, e := os.ReadFile("/proc/self/exe")
+		must(e)
+		newFile(binary, data, 0755)
+	}
 	fingerprint := ""
 	env := hostEnvironment(access, host, login)
 	if lan.IsValid() {
@@ -317,7 +322,7 @@ func installFresh(access string) {
 		fingerprint = pin
 		env = "DUMBSTACK_MODE=lan\nDUMBSTACK_LAN=" + lan.String() + "\nDUMBSTACK_HOST=lan\nORIGIN=https://" + addr + "\n"
 	}
-	for name, value := range map[string]string{"admin": fmt.Sprintf("%x:%x", salt, hash), "client": client, "secret": secret, "host": env, "uplink": "DUMBSTACK_UPLINKS=" + uplink + "\n"} {
+	for name, value := range map[string]string{"admin": verifier, "client": client, "secret": secret, "host": env, "uplink": "DUMBSTACK_UPLINKS=" + uplink + "\n"} {
 		if value == "" {
 			continue
 		}
@@ -328,6 +333,9 @@ func installFresh(access string) {
 	}
 	newFile("/etc/dumbstack-guard.nft", []byte(nft), 0600)
 	for name, content := range units {
+		if standalone && name != "dumbstack-guard.service" {
+			continue
+		}
 		newFile("/etc/systemd/system/"+name, []byte(content), 0644)
 	}
 	progress.step("Securing network")
@@ -342,6 +350,11 @@ func installFresh(access string) {
 		system("incus", "--project", "dumbstack", "profile", "device", "add", p, "root", "disk", "path=/", "pool=dumbstack")
 	}
 	system("incus", "--project", "dumbstack", "profile", "device", "add", "dumbstack", "eth0", "nic", "name=eth0", "network=dumbstack0")
+	if standalone {
+		system("systemctl", "enable", "incus.service")
+		newFile("/etc/dumbstack/portable", []byte("v1"), 0600)
+		return
+	}
 	newFile(installDir+"/native", []byte("v1"), 0600)
 	progress.step("Starting services")
 	system("systemctl", "enable", "--now", "incus.service", "dumbstack-helper.socket", "dumbstack-quota.service", "dumbstack-helper.service", "dumbstack.service")
@@ -396,3 +409,13 @@ func updateNative(data []byte) {
 	linkCommand()
 	fmt.Println("Update complete. Previous binary retained at", prev)
 }
+
+func loginVerifier() string {
+	pw := hidden("Set password for website login (8–128 characters)")
+	ensure(validPassword(pw) && pw == hidden("Repeat password"), "Invalid password or mismatch")
+	salt, _ := hex.DecodeString(nonce())
+	hash, e := pbkdf2.Key(sha256.New, pw, salt, 600000, 32)
+	must(e)
+	return fmt.Sprintf("%x:%x", salt, hash)
+}
+func resetLogin() { newFile("/etc/dumbstack/admin", []byte(loginVerifier()), 0600) }

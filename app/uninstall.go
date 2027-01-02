@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -50,5 +49,4 @@ func uninstallApp(root string, run func(string, ...string) string) {
 	if err := os.Remove(path(binary)); err != nil && !os.IsNotExist(err) {
 		must(err)
 	}
-	fmt.Println("Dumbstack removed. VMs, backups, configuration and network isolation retained.")
 }

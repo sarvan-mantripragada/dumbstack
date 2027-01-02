@@ -48,8 +48,9 @@ func command(args []string, out io.Writer) (serve bool, code int) {
 	if len(args) == 1 {
 		switch args[0] {
 		case "help", "--help", "-h":
+			io.WriteString(out, "sudo dumbstack portable    Run the standalone Local app in the foreground.\n")
 			io.WriteString(out, "sudo dumbstack refresh-uplinks    Add active physical adapters for Local VM traffic.\n")
-			io.WriteString(out, "sudo dumbstack status | start | stop | restart | reinstall | uninstall    Manage the installed application.\n")
+			io.WriteString(out, "sudo dumbstack uninstall    Remove the app and settings, keep VM data and backups.\nsudo dumbstack uninstall --all    Erase all Dumbstack VM data and backups after confirmation.\nsudo dumbstack status | start | stop | restart | reinstall    Manage background installations.\n")
 			io.WriteString(out, "dumbstack mesh --help    Private device pairing.\ndumbstack serve    Start the portal with its systemd configuration and VM helper.\ndumbstack install [--plan]    Run setup or review packages.\ndumbstack-tailscale install --console    Use Tailscale only for the dashboard.\ndumbstack doctor [--json]    Review local diagnostics without uploading them.\ndumbstack check-host    Read-only helper compatibility check.\ndumbstack agent | quota    Managed services.\nsudo dumbstack update    Install the latest stable release.\ndumbstack update --check    Check for updates without installing.\nsudo ./dumbstack-EDITION update SHA256    Apply a verified local release.\n")
 			return false, 0
 		}
@@ -60,7 +61,11 @@ func command(args []string, out io.Writer) (serve bool, code int) {
 
 func main() {
 	if len(os.Args) == 1 && os.Getenv("STATE_DIRECTORY") == "" {
-		os.Args = append(os.Args, "install")
+		if exe, err := os.Executable(); err == nil && exe == commandPath && edition == "local" {
+			os.Args = append(os.Args, "portable")
+		} else {
+			os.Args = append(os.Args, "install")
+		}
 	}
 	if len(os.Args) > 1 && nativeCommand(os.Args[1:]) {
 		return

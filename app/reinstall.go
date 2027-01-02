@@ -13,6 +13,7 @@ func reinstall() {
 	ensure(err == nil, "Run the installer on an existing native Dumbstack host")
 	defer marker.Close()
 	ensure(syscall.Flock(int(marker.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) == nil, "Another reinstall is running")
+	restoreConfig()
 	origin := installedOrigin("/")
 	checkSpace(installDir, 64<<20)
 	hardware()

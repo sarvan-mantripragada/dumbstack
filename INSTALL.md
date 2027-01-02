@@ -55,3 +55,12 @@ Systemd units live in `/etc/systemd/system/`. Credentials and dependencies vary 
 - nftables isolates guests. LAN mode restricts the interface and subnet. Remote mode configures Tailscale Serve.
 
 Review forwarding, DHCP and DNS rules before installation. If setup fails, inspect the changes before retrying. Setup does not automatically undo partial changes.
+
+## Removal
+
+These changes apply to builds from this source. Do not assume an older installed binary supports them.
+
+- New Local installations run from the root-owned file `/usr/local/bin/dumbstack`. Temporary service definitions in `/run/systemd/system` let the portal and helper use separate accounts. Removing the executable or closing its terminal stops those services under normal shutdown. A forced kill of the launcher can leave runtime services until reboot. The guard service stays installed to isolate VMs.
+- `sudo dumbstack uninstall` removes the executable, managed rollback copies, application units, credentials, portal database and saved public keys. It preserves Incus, guest disks, backups, VM inventory, VM scheduling metadata, service accounts and network isolation. Reinstalling requires fresh credentials. The Local development installer reopens this inventory in foreground mode.
+- `sudo dumbstack uninstall --all` requires typing `DELETE-ALL`. It also removes the dedicated VM project, disks, snapshots, backups on this host, guest bridge, pool, guard and service accounts. Back up anything you want to keep first. Foreign resources or mounted backup folders can block removal. Deletion is irreversible and failures can leave partial cleanup.
+- Shared OS packages, unrelated Incus projects, downloaded copies, browser preferences and remote Tailscale records are outside this host cleanup. Revoke remote credentials separately.

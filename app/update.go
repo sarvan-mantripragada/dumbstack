@@ -91,16 +91,23 @@ func latestRelease(mode, current string, check bool, fetch func(string, int64) [
 
 func updateHost(manualSum string) {
 	requireRoot()
-	installedOrigin("/")
-	lock, err := os.Open(installDir)
+	target, lockPath := binary, installDir
+	if _, err := os.Stat(portableMarker); err == nil {
+		portableBinary()
+		ensure(readText(portableMarker) == "v1" && manualSum == "", "Use the installed Local update command")
+		target, lockPath = commandPath, commandPath
+	} else {
+		installedOrigin("/")
+	}
+	lock, err := os.Open(lockPath)
 	must(err)
 	defer lock.Close()
-	ensure(syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) == nil, "Another update is running")
+	ensure(syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) == nil, "Stop the foreground app or wait for the active update first")
 	var data []byte
 	if manualSum == "" {
 		running, e := os.Stat("/proc/self/exe")
 		must(e)
-		installed, e := os.Stat(binary)
+		installed, e := os.Stat(target)
 		must(e)
 		ensure(os.SameFile(running, installed), "Run sudo dumbstack update using the installed command")
 		data = latestRelease(edition, buildVersion, false, fetchRelease)
@@ -111,6 +118,16 @@ func updateHost(manualSum string) {
 		ensure(digestFile("/proc/self/exe") == manualSum, "Expected matching release checksum")
 		data, err = os.ReadFile("/proc/self/exe")
 		must(err)
+	}
+	if target == commandPath {
+		next := commandPath + ".stage-" + nonce()
+		defer os.Remove(next)
+		newFile(next, data, 0755)
+		must(os.Chmod(next, 0755))
+		portableBinary()
+		must(os.Rename(next, commandPath))
+		fmt.Println("Updated. Run sudo dumbstack to start.")
+		return
 	}
 	fmt.Println("  This restarts Dumbstack services. Wait for VM operations to finish.")
 	updateNative(data)

@@ -162,7 +162,7 @@ func localSetup(access string) {
 		_, err := os.Stat(installDir + "/native")
 		ensure(err == nil, "Legacy or incomplete installation. Run the installer with doctor to inspect it.")
 		heading("Existing Dumbstack installation")
-		fmt.Println("  Reinstall the app and restart its services. Keep VMs, backups and login settings.")
+		fmt.Println("  Reinstall the app and keep VM data. Removed credentials must be set again.")
 		if !chooseReinstall(os.Stdin, os.Stdout) {
 			return
 		}
@@ -179,7 +179,9 @@ func localSetup(access string) {
 	}
 	ensure(!previousLayout("/"), "Earlier installation detected. Keep using the previous release until the host is migrated.")
 	absent(installDir)
-	absent("/etc/dumbstack")
+	if access != "local" {
+		absent("/etc/dumbstack")
+	}
 	exe, err := os.Executable()
 	must(err)
 	if os.Geteuid() != 0 {
@@ -213,7 +215,11 @@ func localSetup(access string) {
 		return
 	}
 	requireRoot()
-	installFresh(access)
+	if access == "local" {
+		startLocalFile()
+		return
+	}
+	prepareHost(access, false)
 }
 
 func helperConfig(unit, access string) string {

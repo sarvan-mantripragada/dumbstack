@@ -34,9 +34,15 @@ On a signed-in server, check the [Tailscale requirements](docs/NATIVE.md#tailsca
 bash <(curl -fsS https://dumbstack.dev/tailscale.sh)
 ```
 
+## Single-file Local mode (development build)
+
+New Local installs from this source place one executable at `/usr/local/bin/dumbstack`. Run `sudo dumbstack` in a terminal and leave it open. Ctrl+C stops the app. Deleting the executable also stops a running foreground session. VM storage, credentials and the network guard survive file deletion. Backups and CPU quota reconciliation run only while the app is open.
+
+The published v0.6.4 installer still uses background services. LAN, Tailscale and existing managed hosts keep that layout. The new removal commands below require this development build. [Removal details](INSTALL.md#removal).
+
 ## Manage Dumbstack
 
-Run these commands on the VM host. Let VM operations finish before interrupting services.
+Run these commands on the VM host. Let VM operations finish before interrupting services. The service controls apply to managed installations. Stop a foreground session before updating.
 
 | Command | Effect |
 | --- | --- |
@@ -49,13 +55,14 @@ Run these commands on the VM host. Let VM operations finish before interrupting 
 | `sudo dumbstack stop` | Stop the VM service and helper. VMs, isolation and CPU limits stay active |
 | `sudo dumbstack restart` | Restart the VM service, helper and socket |
 | `sudo dumbstack reinstall` | Repair services using the installed executable |
-| `sudo dumbstack uninstall` | Immediately remove the app and CPU quota service. Keep VMs, backups, configuration and network isolation |
+| `sudo dumbstack uninstall` | Remove the app, login credentials and portal settings. Keep VM data, backups and network isolation |
+| `sudo dumbstack uninstall --all` | Permanently delete Dumbstack VMs, disks, snapshots, local backups and app data after confirmation |
 
 On Tailscale, stopping or uninstalling removes the VM service’s Serve route. Starting restores it. If the route has changed, review it before retrying. VM enrollment stays intact.
 
 ### Reinstall
 
-After app removal, run the [matching installer](#install) and select **Reinstall**. Keep the original configuration, Incus resources and firewall guard in place. Setup stops if the edition differs or service units have changed.
+After ordinary removal, rerun the matching development build and set a new password. Keep the VM inventory, Incus resources and firewall guard in place. Setup stops if the edition differs or service units have changed.
 
 ### Upgrade
 
