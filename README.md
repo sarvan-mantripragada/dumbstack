@@ -18,8 +18,10 @@ Choose where to run Dumbstack.
 | --- | --- |
 | 1 · This computer | Local only at `http://localhost:8788` |
 | 2 · Server on my LAN | Private HTTPS on the same subnet |
-| 3 · Server on Tailscale | Private HTTPS over your tailnet |
+| 3 · Remote server | Private HTTPS through the Tailscale client |
 | 4 · Client | Connection instructions only. No installation. |
+
+For self-hosted coordination, follow the [Headscale pairing guide](docs/PAIRING.md). Option 3 uses the hosted control service.
 
 VM hosts require Ubuntu or Arch Linux on x86-64 with KVM and systemd. Setup requests sudo for host changes, installs missing packages and asks for a website password. It creates no VMs. Review the [setup guide](docs/NATIVE.md) first. Hosts on v0.4.1 or earlier require migration.
 
@@ -27,7 +29,7 @@ VM hosts require Ubuntu or Arch Linux on x86-64 with KVM and systemd. Setup requ
 
 New Local installs from the [release candidate](https://github.com/sarvan-mantripragada/dumbstack/releases/tag/v0.6.6-rc.1) place one executable at `/usr/local/bin/dumbstack`. Run `sudo dumbstack` in a terminal and leave it open. Ctrl+C stops the app. Deleting the executable also stops a running foreground session. VM storage, credentials and the network guard survive file deletion. Backups and CPU quota reconciliation run only while the app is open.
 
-The published v0.6.4 installer still uses background services. LAN, Tailscale and existing managed hosts keep that layout. The removal options below require the preview. On v0.6.4, uninstall keeps the configuration and `--all` is unavailable. [Removal details](INSTALL.md#removal).
+The published v0.6.4 installer still uses background services. LAN, remote and existing managed hosts keep that layout. The removal options below require the preview. On v0.6.4, uninstall keeps the configuration and `--all` is unavailable. [Removal details](INSTALL.md#removal).
 
 For the preview, append ` --preview` to the install command. Test on a spare host. Live deletion and migration checks are pending.
 
@@ -49,7 +51,7 @@ Run these commands on the VM host. **Removal changes require v0.6.6-rc.1.** On v
 | `sudo dumbstack uninstall` | Remove the app, login credentials and portal settings. Keep VM data, backups and network isolation |
 | `sudo dumbstack uninstall --all` | Permanently delete Dumbstack VMs, disks, snapshots, local backups and app data after confirmation |
 
-On Tailscale, stopping or uninstalling removes the VM service’s Serve route. Starting restores it. If the route has changed, review it before retrying. VM enrollment stays intact.
+In remote mode, stopping or uninstalling removes the VM service’s Serve route. Starting restores it. If the route has changed, review it before retrying. VM enrollment stays intact.
 
 ### Reinstall
 

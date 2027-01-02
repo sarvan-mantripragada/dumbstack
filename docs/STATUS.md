@@ -7,7 +7,7 @@ Dumbstack is a Linux x86-64 preview. Use a spare host for testing.
 These changes are pending live verification and are outside the v0.6.4 release.
 
 - The helper remembers the exact Incus cloud image fingerprint for up to six hours. Before reuse it checks the local image type, architecture, fingerprint and expiry. A missing image, expired pin, failed deployment or helper restart leads to another catalog lookup.
-- Only the original image is reused. Each VM still gets its own disk and guest setup. No configured guest is saved as a template. Packages and Tailscale can still need internet access.
+- Only the original image is reused. Each VM still gets its own disk and guest setup. No configured guest is saved as a template. Packages and the Tailscale client can still need internet access.
 - Alpine checks installed packages before downloading missing ones. APT and APK failures report a fixed category when recognized. Raw package logs stay inside the guest.
 - On the VM host, `dumbstack doctor` compares IPv4 default routes with saved VM adapters when readable. Missing permissions are reported as unavailable. This check cannot prove that live firewall rules, DNS or NAT work. It makes no changes.
 

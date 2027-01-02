@@ -2,7 +2,7 @@
 
 Use a Linux x86-64 host running Ubuntu or Arch with systemd, hardware virtualization, KVM and a working internet connection. Check that `172.31.255.0/24` is unused. Review [host changes](../INSTALL.md) before setup.
 
-Run the [installer](../README.md#install) and choose **1** for this computer, **2** for a LAN server or **3** for a Tailscale server. Set a website password of 8–128 characters and open the printed URL. Choose **4** on a client to see connection instructions without installing anything. Press **q** to cancel before downloading.
+Run the [installer](../README.md#install) and choose **1** for this computer, **2** for a LAN server or **3** for a remote server using the Tailscale client. Set a website password of 8–128 characters and open the printed URL. Choose **4** on a client to see connection instructions without installing anything. Press **q** to cancel before downloading.
 
 ## Wi-Fi and Ethernet
 
@@ -24,14 +24,18 @@ Open `http://localhost:8788` on the host. The VM service binds to IPv4 and avail
 2. Allow TCP 9443 only from that subnet on the selected interface. Keep port forwarding and reverse proxies disabled. LAN clients use the browser console for guests.
 3. Compare the full SHA-256 certificate fingerprint with the server terminal before signing in. **Stop if it differs.** The self-signed certificate expires after one year. Renewal and address changes are manual.
 
-## Tailscale
+## Headscale
 
-Sign in on the server with a personal Tailscale account. Enable MagicDNS and HTTPS. Setup requires an unused Serve configuration and no Funnel routes.
+Use the [Headscale pairing guide](PAIRING.md) with an existing Headscale server. The pairing gateway uses its own identity and leaves the system client connected.
+
+## Remote access with the Tailscale client
+
+Option 3 uses the hosted control service. Sign in to the Tailscale client on the server with a personal account. Enable MagicDNS and HTTPS. Setup requires an unused Serve configuration and no Funnel routes.
 
 - **VM service and guest access:** Review grants for `tag:dumbstack`. Scope an OAuth client to that tag with **Auth Keys Write** and **Devices Core Write**. Enter credentials only at the hidden prompts.
 - **VM service with console-only guests:** Run the verified binary on the server with `./dumbstack-tailscale install --console`. This skips guest enrollment and OAuth.
 
-On the client, use the same Tailscale identity and open the printed Serve URL. Guest passwords go directly to the guest over standard input. Dumbstack excludes them from SQLite, cloud-init and audit logs.
+On the client, sign in to the Tailscale client with the same account and open the printed Serve URL. Guest passwords go directly to the guest over standard input. Dumbstack excludes them from SQLite, cloud-init and audit logs.
 
 ## Build and test
 

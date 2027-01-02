@@ -86,14 +86,14 @@ func clientInfo(mode string) string {
   3   Compare the certificate fingerprint with the server.
       Sign in only if the full SHA-256 value matches.`
 	}
-	return `  1   Connect Tailscale with the server administrator’s account.
+	return `  1   Sign in to the Tailscale client with the server administrator’s account.
   2   Open the server’s private HTTPS address ending in .ts.net.
   3   Sign in with your Dumbstack administrator password.`
 }
 
 func wizard() {
 	ensure(term.IsTerminal(0), "Start setup in an interactive terminal")
-	label, ok := map[string]string{"local": "Local", "lan": "Private LAN", "tailscale": "Tailscale"}[edition]
+	label, ok := map[string]string{"local": "Local", "lan": "Private LAN", "tailscale": "Remote server · Tailscale client"}[edition]
 	ensure(ok, "Unknown installer edition")
 	heading("Dumbstack   /   " + label)
 	fmt.Println("  ───────────────────────────────────────────────")
@@ -192,7 +192,7 @@ func localSetup(access string) {
 			_, err := os.Stat("/dev/kvm")
 			ensure(err == nil, "KVM unavailable. Check hardware virtualization before setup.")
 		} else {
-			fmt.Println("  Setting up > Checking Tailscale")
+			fmt.Println("  Setting up > Checking the Tailscale client")
 			portalIdentity()
 		}
 	}

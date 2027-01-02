@@ -1,6 +1,6 @@
 # Optional Headscale pairing
 
-Pair a laptop with an existing server on the same private IPv4 LAN. The gateway uses a separate identity and leaves the system Tailscale login unchanged. Paired devices still need the Dumbstack password.
+Pair a laptop with an existing server on the same private IPv4 LAN. The gateway uses a separate identity and leaves the system Tailscale client login unchanged. Paired devices still need the Dumbstack password.
 
 ## Requirements
 
@@ -47,7 +47,7 @@ Remote access requires both the Headscale endpoint and a direct connection or DE
 
 ## Forward SSH
 
-On the server, set `DUMBSTACK_VM_IPS` to a comma-separated list of reachable VM Tailscale IPv4 addresses. **All approved clients share this list.** Remove retired addresses promptly. Leave it empty to disable forwarding.
+On the server, set `DUMBSTACK_VM_IPS` to a comma-separated list of reachable IPv4 addresses assigned to the VMs’ Tailscale clients. **All approved clients share this list.** Remove retired addresses promptly. Leave it empty to disable forwarding.
 
 On the laptop, substitute the guest address and username. Run the first command in one terminal and SSH in another. Verify the guest host key.
 
@@ -65,6 +65,6 @@ On the server, select the device ID and confirm with `REVOKE`.
 ./dumbstack mesh revoke DEVICE_ID
 ```
 
-The gateway checks active sessions every second. It removes a Headscale node only if its hostname and enrollment key ID match. Verify unmatched nodes manually. Separate Tailscale access remains active.
+The gateway checks active sessions every second. It removes a Headscale node only if its hostname and enrollment key ID match. Verify unmatched nodes manually. The separate Tailscale client stays connected.
 
 Keep `dumbstack/client` and `dumbstack/gateway` in each user's private configuration directory. Never copy identity files between devices.
