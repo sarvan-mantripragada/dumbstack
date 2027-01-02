@@ -2,7 +2,7 @@
 
 Use a Linux x86-64 host running Ubuntu or Arch with systemd, hardware virtualization, KVM and a working internet connection. Check that `172.31.255.0/24` is unused. Review [host changes](../INSTALL.md) before setup.
 
-Run the [installer](../README.md#install) on the VM host. Set a website password of 8–128 characters and open the printed URL. For LAN and Tailscale, **Server** installs the app. **Client** only displays connection instructions.
+Run the [installer](../README.md#install) and choose **1** for this computer, **2** for a LAN server or **3** for a Tailscale server. Set a website password of 8–128 characters and open the printed URL. Choose **4** on a client to see connection instructions without installing anything. Press **q** to cancel before downloading.
 
 ## Wi-Fi and Ethernet
 

@@ -6,33 +6,22 @@ Dumbstack is a lightweight, open-source VM service for Linux laptops and servers
 
 ## Install
 
-Use Ubuntu or Arch Linux on x86-64 with KVM, systemd, Bash and curl. Run **one** command as a regular user on the VM host. Setup requests sudo, installs missing virtualization packages and prompts for a website password. It creates no VMs.
-
-**Running v0.4.1 or earlier?** Keep your current release until migration is available.
-
-### Local only
-
-On a single computer, open `http://localhost:8788` after setup.
+Run this command as a regular user in an interactive Bash terminal.
 
 ```bash
-bash <(curl -fsS https://dumbstack.dev/local.sh)
+bash <(curl -fsS https://dumbstack.dev/install.sh)
 ```
 
-### Private LAN
+Choose where to run Dumbstack.
 
-On the server, choose **Server**. Before signing in from the same subnet, match the browser certificate fingerprint to the one in the server terminal.
+| Choice | Access |
+| --- | --- |
+| 1 · This computer | Local only at `http://localhost:8788` |
+| 2 · Server on my LAN | Private HTTPS on the same subnet |
+| 3 · Server on Tailscale | Private HTTPS over your tailnet |
+| 4 · Client | Connection instructions only. No installation. |
 
-```bash
-bash <(curl -fsS https://dumbstack.dev/lan.sh)
-```
-
-### Tailscale
-
-On a signed-in server, check the [Tailscale requirements](docs/NATIVE.md#tailscale) and choose **Server**.
-
-```bash
-bash <(curl -fsS https://dumbstack.dev/tailscale.sh)
-```
+VM hosts require Ubuntu or Arch Linux on x86-64 with KVM and systemd. Setup requests sudo for host changes, installs missing packages and asks for a website password. It creates no VMs. Review the [setup guide](docs/NATIVE.md) first. Hosts on v0.4.1 or earlier require migration.
 
 ## Single-file Local mode (v0.6.6-rc.1)
 
@@ -40,18 +29,7 @@ New Local installs from the [release candidate](https://github.com/sarvan-mantri
 
 The published v0.6.4 installer still uses background services. LAN, Tailscale and existing managed hosts keep that layout. The removal options below require the preview. On v0.6.4, uninstall keeps the configuration and `--all` is unavailable. [Removal details](INSTALL.md#removal).
 
-### Preview installers
-
-Test on a spare host. Live deletion and migration checks are pending.
-
-```bash
-# Local only
-bash <(curl -fsS https://dumbstack.dev/preview-local.sh)
-# Private LAN
-bash <(curl -fsS https://dumbstack.dev/preview-lan.sh)
-# Tailscale
-bash <(curl -fsS https://dumbstack.dev/preview-tailscale.sh)
-```
+For the preview, append ` --preview` to the install command. Test on a spare host. Live deletion and migration checks are pending.
 
 ## Manage Dumbstack
 
