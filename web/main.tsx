@@ -896,13 +896,19 @@ function App() {
                   <div className="mini">
                     {["CPU", "Memory", "Network"].map((name, i) => {
                       const pts = v.history!.map((p) =>
-                          i === 1 ? Number((p[i] / 1024).toFixed(2)) : p[i],
+                          i === 1 ? p[i] / 1024 : p[i],
                         ),
-                        unit = ["%", " GiB", " KiB/s"][i];
+                        unit = ["%", " GiB", " KiB/s"][i],
+                        latest = pts.at(-1),
+                        digits = i === 0 ? 1 : 2,
+                        value = latest == null ? "—" :
+                          latest > 0 && latest < 10 ** -digits
+                            ? (i === 0 ? "<0.1" : "<0.01")
+                            : Number(latest.toFixed(digits));
                       return (
                         <article key={name}>
                           <h2>
-                            {name} · {pts.at(-1)}
+                            {name} · {value}
                             {unit}
                           </h2>
                           <Chart

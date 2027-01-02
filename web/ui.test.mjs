@@ -39,7 +39,7 @@ try {
     snaps: [],
     history: [
       [12, 400, 12],
-      [22, 480, 18],
+      [13.26952, 256, 0.1505859375],
     ],
   }));
   const state = {
@@ -246,6 +246,7 @@ try {
   await page.getByLabel("Filter instances").fill("unknown");
   await button("Clear filters").click();
   await page.waitForURL("**/#instances");
+  await page.locator(".instance").nth(1).waitFor();
   assert.equal(await page.locator(".instance").count(), 2);
   await show("instances");
   await snap("instances");
@@ -290,6 +291,10 @@ try {
   await checkSSH(1);
   await show("instance/" + vms[1].uid);
   await checkSSH(0);
+  await page.locator(".mini h2").first().waitFor();
+  assert.deepEqual(await page.locator(".mini h2").allTextContents(), [
+    "CPU · 13.3%", "Memory · 0.25 GiB", "Network · 0.15 KiB/s",
+  ]);
   const remoteVMs = state.vms;
   state.guest_tailscale = false;
   state.vms = [{ ...vms[0], ip: "", username: "root" }];
