@@ -52,3 +52,9 @@ func TestInvalidUpdate(t *testing.T) {
 		}
 	}
 }
+
+func TestPreviewUpdate(t *testing.T) {
+	if newer("0.6.4", "0.6.6-rc.1") || !newer("0.6.6", "0.6.6-rc.1") || newer("0.6.6", "0.6.6") {
+		t.Fatal("preview update order")
+	}
+}

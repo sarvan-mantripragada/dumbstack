@@ -1,5 +1,9 @@
 # Changelog
 
+## [v0.6.6-rc.1](https://github.com/sarvan-mantripragada/dumbstack/releases/tag/v0.6.6-rc.1) · Preview
+
+New Local installs use a single foreground executable. All editions add separate options to remove settings or erase local VM data. Instance charts round long readings. Test on a spare host while live removal checks are pending. [Review removal options](https://github.com/sarvan-mantripragada/dumbstack/blob/v0.6.6-rc.1/INSTALL.md#removal).
+
 ## v0.6.4 · December 29, 2026
 
 Use **Try again** on a failed instance after cleanup finishes. Review the previous settings, re-enter the password or confirm an available SSH key, and submit a new deployment. Failed clones, restores and operations needing manual review are excluded.

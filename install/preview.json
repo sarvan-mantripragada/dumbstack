@@ -1,0 +1,8 @@
+{
+  "version": "0.6.6-rc.1",
+  "sha256": {
+    "dumbstack-local": "c971431411f4a6f0423104e90809c934c42ae0158293d33956d341db8d4b964a",
+    "dumbstack-lan": "1f1893b89d5d7d2bd7b997c149b3f60ecd785a1e17fa17a6e6f5dc47c92033c2",
+    "dumbstack-tailscale": "19f170c34f66fec52f00993cd7ff3b587021be39c7ccf0a154c09109a74e7c20"
+  }
+}

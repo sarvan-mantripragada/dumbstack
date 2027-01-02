@@ -114,7 +114,9 @@ func doctor(asJSON bool) {
 	if s, e := os.Stat("/dev/kvm"); e == nil && s.Mode()&os.ModeCharDevice != 0 {
 		r["KVM"] = "device present"
 	}
-	if _, err := os.Lstat(installDir + "/native"); err == nil {
+	if _, err := os.Lstat(portableMarker); err == nil {
+		r["Installation"] = "single-file Local"
+	} else if _, err := os.Lstat(installDir + "/native"); err == nil {
 		r["Installation"] = "native, do not run fresh setup"
 	} else if _, err := os.Lstat(installDir); err == nil {
 		r["Installation"] = "legacy or incomplete, inspect before setup"

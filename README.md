@@ -34,15 +34,28 @@ On a signed-in server, check the [Tailscale requirements](docs/NATIVE.md#tailsca
 bash <(curl -fsS https://dumbstack.dev/tailscale.sh)
 ```
 
-## Single-file Local mode (development build)
+## Single-file Local mode (v0.6.6-rc.1)
 
-New Local installs from this source place one executable at `/usr/local/bin/dumbstack`. Run `sudo dumbstack` in a terminal and leave it open. Ctrl+C stops the app. Deleting the executable also stops a running foreground session. VM storage, credentials and the network guard survive file deletion. Backups and CPU quota reconciliation run only while the app is open.
+New Local installs from the [release candidate](https://github.com/sarvan-mantripragada/dumbstack/releases/tag/v0.6.6-rc.1) place one executable at `/usr/local/bin/dumbstack`. Run `sudo dumbstack` in a terminal and leave it open. Ctrl+C stops the app. Deleting the executable also stops a running foreground session. VM storage, credentials and the network guard survive file deletion. Backups and CPU quota reconciliation run only while the app is open.
 
-The published v0.6.4 installer still uses background services. LAN, Tailscale and existing managed hosts keep that layout. The new removal commands below require this development build. [Removal details](INSTALL.md#removal).
+The published v0.6.4 installer still uses background services. LAN, Tailscale and existing managed hosts keep that layout. The removal options below require the preview. On v0.6.4, uninstall keeps the configuration and `--all` is unavailable. [Removal details](INSTALL.md#removal).
+
+### Preview installers
+
+Test on a spare host. Live deletion and migration checks are pending.
+
+```bash
+# Local only
+bash <(curl -fsS https://dumbstack.dev/preview-local.sh)
+# Private LAN
+bash <(curl -fsS https://dumbstack.dev/preview-lan.sh)
+# Tailscale
+bash <(curl -fsS https://dumbstack.dev/preview-tailscale.sh)
+```
 
 ## Manage Dumbstack
 
-Run these commands on the VM host. Let VM operations finish before interrupting services. The service controls apply to managed installations. Stop a foreground session before updating.
+Run these commands on the VM host. **Removal changes require v0.6.6-rc.1.** On v0.6.4, uninstall keeps settings and there is no `--all` option. Let VM operations finish before interrupting services. The service controls apply to managed installations. Stop a foreground session before updating.
 
 | Command | Effect |
 | --- | --- |
@@ -62,7 +75,7 @@ On Tailscale, stopping or uninstalling removes the VM service’s Serve route. S
 
 ### Reinstall
 
-After ordinary removal, rerun the matching development build and set a new password. Keep the VM inventory, Incus resources and firewall guard in place. Setup stops if the edition differs or service units have changed.
+After ordinary removal, rerun the matching preview build and set a new password. Keep the VM inventory, Incus resources and firewall guard in place. Setup stops if the edition differs or service units have changed.
 
 ### Upgrade
 

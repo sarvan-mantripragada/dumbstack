@@ -11,6 +11,10 @@ bash check-branding.sh
 go mod verify
 go test -trimpath -tags netgo,osusergo,sqlite_omit_load_extension -timeout 90s ./...
 version=$(node -p 'require("./install/release.json").version')
+if [[ ${1:-} == --preview ]]; then
+  version=$(node -p 'require("./install/preview.json").version')
+  [[ $version =~ ^[0-9]+[.][0-9]+[.][0-9]+-rc[.][1-9][0-9]*$ ]] || exit 1
+fi
 mkdir -p dist
 for edition in local lan tailscale; do
   CGO_ENABLED=1 go build -buildvcs=false -trimpath -tags netgo,osusergo,sqlite_omit_load_extension \

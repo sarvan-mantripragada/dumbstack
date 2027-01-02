@@ -31,13 +31,17 @@ func versionNumber(version string) [3]int {
 }
 
 func newer(candidate, current string) bool {
-	a, b := versionNumber(candidate), versionNumber(current)
+	base, rc, preview := strings.Cut(current, "-rc.")
+	if preview {
+		ensure(regexp.MustCompile("^[1-9][0-9]*$").MatchString(rc), "Invalid preview version")
+	}
+	a, b := versionNumber(candidate), versionNumber(base)
 	for i := range a {
 		if a[i] != b[i] {
 			return a[i] > b[i]
 		}
 	}
-	return false
+	return preview
 }
 
 func fetchRelease(url string, limit int64) []byte {

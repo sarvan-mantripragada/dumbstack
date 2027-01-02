@@ -14,6 +14,8 @@ For Local installs on v0.5.4 or later, connect both adapters and run `sudo dumbs
 
 ## Local only
 
+**v0.6.6-rc.1** runs new Local installations in the foreground. Keep the terminal open. Press Ctrl+C to stop and run `sudo dumbstack` to reopen. Deleting `/usr/local/bin/dumbstack` stops this mode and preserves credentials, VMs and backups. Use the uninstall command to clear settings. Existing managed hosts and v0.6.4 use background services. Do not delete their command shortcut.
+
 Open `http://localhost:8788` on the host. The VM service binds to IPv4 and available IPv6 loopback addresses and checks the hostname. Use a trusted computer because other local software can reach loopback. Access guests through the browser console. Keep VM service and guest ports private.
 
 ## Private LAN
